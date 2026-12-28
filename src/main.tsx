@@ -40,9 +40,9 @@ import { CaptureQueue } from './liveQueue'
 import { countSpeciesCopies, defaultSortDirection, sortCollection, type CollectionSort, type SortDirection } from './collectionSort'
 import { markCollectionLeaders } from './collectionBest'
 import { createCollectionSearch } from './collectionSearch'
-import { bestByLeague, bestPvPokeByLeague, compareFamily, snapshotDate, type PvPokeRank } from './evolutions'
+import { bestByLeague, bestPvPokeByLeague, compareFamily } from './evolutions'
 import { EvolutionTable } from './EvolutionTable'
-import { Insight, LeagueCard, Profile } from './Results'
+import { Insight, LeagueCard, Profile, PvPokeRankLabel } from './Results'
 import { Portrait } from './Artwork'
 import { Details, Dialog, Editor, Help, Settings } from './Dialogs'
 import { analyzeFile, analyzePixels } from './ocr'
@@ -69,30 +69,6 @@ function CollectionBestStar({ metric }: { metric: string }) {
     <span className="collection-best-star" role="img" aria-label={label} title={label}>
       <Star size={13} aria-hidden="true" />
     </span>
-  )
-}
-
-function CollectionPvPokeRank({
-  standing,
-  ivForm,
-  overCap,
-}: {
-  standing: PvPokeRank | undefined
-  ivForm: string
-  overCap: boolean
-}) {
-  if (!standing) return <span>{overCap ? 'PvPoke —' : 'PvPoke unranked'}</span>
-  return (
-    <>
-      <span title={`${standing.pokemon.name} · PvPoke overall on ${snapshotDate}`}>
-        PvPoke #{format(standing.rank)}
-      </span>
-      {standing.pokemon.id !== ivForm && (
-        <span className="best-form" title={standing.pokemon.name}>
-          {standing.pokemon.name}
-        </span>
-      )}
-    </>
   )
 }
 
@@ -412,7 +388,7 @@ function Collection({
                         )}
                       </b>
                       {include && !r.overCap && <span>{best.name}</span>}
-                      <CollectionPvPokeRank standing={pvpokeRanks[i]} ivForm={best.id} overCap={r.overCap} />
+                      <PvPokeRankLabel standing={pvpokeRanks[i]} ivFormId={best.id} overCap={r.overCap} />
                     </div>
                   ))}
                 </button>
@@ -484,7 +460,7 @@ function Collection({
                             )}
                           </b>
                           {include && !r.overCap && <span className="best-form">{best.name}</span>}
-                          <CollectionPvPokeRank standing={pvpokeRanks[i]} ivForm={best.id} overCap={r.overCap} />
+                          <PvPokeRankLabel standing={pvpokeRanks[i]} ivFormId={best.id} overCap={r.overCap} />
                         </div>
                       )
                     })}
@@ -564,6 +540,7 @@ function App() {
   const upload = useRef<HTMLInputElement>(null)
   const family = useMemo(() => compareFamily(entry, max), [entry, max])
   const ranks = bestByLeague(family, showEvolutions)
+  const pvpokeRanks = bestPvPokeByLeague(family, showEvolutions)
   const saved = collection.some((p) => entryKey(p) === entryKey(entry))
   const close = () => setDialog(null)
   const show = (item: Entry) => {
@@ -809,11 +786,12 @@ function App() {
                       />
                       Show evolutions
                     </label>
-                    {ranks.map(({ pokemon, form, result }) => (
+                    {ranks.map(({ pokemon, form, result }, i) => (
                       <LeagueCard
                         key={result.cap}
-                        name={pokemon.name}
+                        pokemon={pokemon}
                         result={result}
+                        pvpokeRank={pvpokeRanks[i]}
                         open={() => details(form, result)}
                       />
                     ))}

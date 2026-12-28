@@ -130,6 +130,8 @@ nav button[aria-current]::after { content:''; position:absolute; inset:auto 0 -1
 .rank span { color:#8992a5; font-size:16px; font-weight:520 }
 .rank .top-rank, .rank .over { background:#e4f8ef; color:#128558; padding:5px 9px; font-size:12px; border-radius:7px; font-weight:690; align-self:center; margin:5px 0 0 4px }
 .rank .over { color:#b94b1f; background:#fff1e1 }
+.league-pvpoke { display:flex; flex-wrap:wrap; gap:0 8px; margin-top:7px; font-size:13px }
+.league-pvpoke>span:first-child { color:var(--ink); font-weight:650 }
 .gauge { margin-right:6px; width:116px; height:116px; position:relative; display:flex; flex-direction:column; justify-content:center; align-items:center; flex:none }
 .gauge svg { position:absolute; inset:0 }
 .gauge b { font-weight:800; font-size:22px; font-family:var(--display); line-height:1.35; letter-spacing:-.05em }

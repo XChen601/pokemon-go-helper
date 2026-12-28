@@ -9,8 +9,8 @@ import {
   Sword,
   TriangleAlert,
 } from 'lucide-react'
-import { byId, format, formatPercentile, ivPercent, leagueNames, type Entry, type Result } from './rank'
-import type { bestByLeague } from './evolutions'
+import { byId, format, formatPercentile, ivPercent, leagueNames, type Entry, type Result, type Species } from './rank'
+import { snapshotDate, type bestByLeague, type PvPokeRank } from './evolutions'
 import { LeagueBadge, Portrait, TypeChip } from './Artwork'
 
 export const stats = [
@@ -111,7 +111,41 @@ function Gauge({ result }: { result: Result }) {
   )
 }
 
-export function LeagueCard({ name, result, open }: { name: string; result: Result; open: () => void }) {
+export function PvPokeRankLabel({
+  standing,
+  ivFormId,
+  overCap,
+}: {
+  standing: PvPokeRank | undefined
+  ivFormId: string
+  overCap: boolean
+}) {
+  if (!standing) return <span>{overCap ? 'PvPoke —' : 'PvPoke unranked'}</span>
+  return (
+    <>
+      <span title={`${standing.pokemon.name} · PvPoke overall on ${snapshotDate}`}>
+        PvPoke #{format(standing.rank)}
+      </span>
+      {standing.pokemon.id !== ivFormId && (
+        <span className="best-form" title={standing.pokemon.name}>
+          {standing.pokemon.name}
+        </span>
+      )}
+    </>
+  )
+}
+
+export function LeagueCard({
+  pokemon,
+  result,
+  pvpokeRank,
+  open,
+}: {
+  pokemon: Species
+  result: Result
+  pvpokeRank: PvPokeRank | undefined
+  open: () => void
+}) {
   const { cap, rank, cp, level, relative, overCap } = result
   return (
     <section className={'card league ' + (cap === 1500 ? 'great' : 'ultra')}>
@@ -122,7 +156,7 @@ export function LeagueCard({ name, result, open }: { name: string; result: Resul
             <div>
               <h2>{leagueNames[cap]}</h2>
               <span>
-                <strong>{name}</strong> · {format(cap)} CP limit
+                <strong>{pokemon.name}</strong> · {format(cap)} CP limit
               </span>
             </div>
           </div>
@@ -135,6 +169,9 @@ export function LeagueCard({ name, result, open }: { name: string; result: Resul
               rank <= 40 && <span className="top-rank">{rank === 1 ? 'Rank 1' : 'Top 1%'}</span>
             )}
           </div>
+          <p className="league-pvpoke">
+            <PvPokeRankLabel standing={pvpokeRank} ivFormId={pokemon.id} overCap={overCap} />
+          </p>
         </div>
         <Gauge result={result} />
       </div>

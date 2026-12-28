@@ -363,8 +363,8 @@ export function Help() {
       </p>
       <h3>Compare evolutions</h3>
       <p>
-        Show evolutions is on by default. Each league card shows the best eligible IV rank across the Pokémon
-        and its evolutions. Turn it off to see the current form’s ranks. Scroll below the cards to compare each
+        Show evolutions is on by default. Each league card shows the best eligible IV rank and PvPoke overall
+        rank across the Pokémon and its evolutions. Turn it off to see the current form’s ranks. Scroll below the cards to compare each
         stage with the same IVs. Evolution CP assumes the same level. Target CP includes power-ups. Verify the
         in-game preview for special forms or limited events.
       </p>
