@@ -1,0 +1,2504 @@
+{
+  "date": "2026-12-28",
+  "counts": [
+    1157,
+    853
+  ],
+  "evolutions": {
+    "bulbasaur": [
+      {
+        "id": "ivysaur"
+      }
+    ],
+    "ivysaur": [
+      {
+        "id": "venusaur"
+      }
+    ],
+    "charmander": [
+      {
+        "id": "charmeleon"
+      }
+    ],
+    "charmeleon": [
+      {
+        "id": "charizard"
+      }
+    ],
+    "squirtle": [
+      {
+        "id": "wartortle"
+      }
+    ],
+    "wartortle": [
+      {
+        "id": "blastoise"
+      }
+    ],
+    "caterpie": [
+      {
+        "id": "metapod"
+      }
+    ],
+    "metapod": [
+      {
+        "id": "butterfree"
+      }
+    ],
+    "weedle": [
+      {
+        "id": "kakuna"
+      }
+    ],
+    "kakuna": [
+      {
+        "id": "beedrill"
+      }
+    ],
+    "pidgey": [
+      {
+        "id": "pidgeotto"
+      }
+    ],
+    "pidgeotto": [
+      {
+        "id": "pidgeot"
+      }
+    ],
+    "rattata_alolan": [
+      {
+        "id": "raticate_alolan"
+      }
+    ],
+    "rattata": [
+      {
+        "id": "raticate"
+      }
+    ],
+    "spearow": [
+      {
+        "id": "fearow"
+      }
+    ],
+    "ekans": [
+      {
+        "id": "arbok"
+      }
+    ],
+    "pikachu": [
+      {
+        "id": "raichu"
+      }
+    ],
+    "sandshrew_alolan": [
+      {
+        "id": "sandslash_alolan"
+      }
+    ],
+    "sandshrew": [
+      {
+        "id": "sandslash"
+      }
+    ],
+    "nidoran_female": [
+      {
+        "id": "nidorina"
+      }
+    ],
+    "nidorina": [
+      {
+        "id": "nidoqueen"
+      }
+    ],
+    "nidoran_male": [
+      {
+        "id": "nidorino"
+      }
+    ],
+    "nidorino": [
+      {
+        "id": "nidoking"
+      }
+    ],
+    "clefairy": [
+      {
+        "id": "clefable"
+      }
+    ],
+    "vulpix_alolan": [
+      {
+        "id": "ninetales_alolan"
+      }
+    ],
+    "vulpix": [
+      {
+        "id": "ninetales"
+      }
+    ],
+    "jigglypuff": [
+      {
+        "id": "wigglytuff"
+      }
+    ],
+    "zubat": [
+      {
+        "id": "golbat"
+      }
+    ],
+    "golbat": [
+      {
+        "id": "crobat"
+      }
+    ],
+    "oddish": [
+      {
+        "id": "gloom"
+      }
+    ],
+    "gloom": [
+      {
+        "id": "vileplume"
+      },
+      {
+        "id": "bellossom"
+      }
+    ],
+    "paras": [
+      {
+        "id": "parasect"
+      }
+    ],
+    "venonat": [
+      {
+        "id": "venomoth"
+      }
+    ],
+    "diglett_alolan": [
+      {
+        "id": "dugtrio_alolan"
+      }
+    ],
+    "diglett": [
+      {
+        "id": "dugtrio"
+      }
+    ],
+    "meowth_alolan": [
+      {
+        "id": "persian_alolan"
+      }
+    ],
+    "meowth_galarian": [
+      {
+        "id": "perrserker"
+      }
+    ],
+    "meowth": [
+      {
+        "id": "persian"
+      }
+    ],
+    "psyduck": [
+      {
+        "id": "golduck"
+      }
+    ],
+    "mankey": [
+      {
+        "id": "primeape"
+      }
+    ],
+    "primeape": [
+      {
+        "id": "annihilape"
+      }
+    ],
+    "growlithe_hisuian": [
+      {
+        "id": "arcanine_hisuian"
+      }
+    ],
+    "growlithe": [
+      {
+        "id": "arcanine"
+      }
+    ],
+    "poliwag": [
+      {
+        "id": "poliwhirl"
+      }
+    ],
+    "poliwhirl": [
+      {
+        "id": "poliwrath"
+      },
+      {
+        "id": "politoed"
+      }
+    ],
+    "abra": [
+      {
+        "id": "kadabra"
+      }
+    ],
+    "kadabra": [
+      {
+        "id": "alakazam"
+      }
+    ],
+    "machop": [
+      {
+        "id": "machoke"
+      }
+    ],
+    "machoke": [
+      {
+        "id": "machamp"
+      }
+    ],
+    "bellsprout": [
+      {
+        "id": "weepinbell"
+      }
+    ],
+    "weepinbell": [
+      {
+        "id": "victreebel"
+      }
+    ],
+    "tentacool": [
+      {
+        "id": "tentacruel"
+      }
+    ],
+    "geodude_alolan": [
+      {
+        "id": "graveler_alolan"
+      }
+    ],
+    "geodude": [
+      {
+        "id": "graveler"
+      }
+    ],
+    "graveler_alolan": [
+      {
+        "id": "golem_alolan"
+      }
+    ],
+    "graveler": [
+      {
+        "id": "golem"
+      }
+    ],
+    "ponyta_galarian": [
+      {
+        "id": "rapidash_galarian"
+      }
+    ],
+    "ponyta": [
+      {
+        "id": "rapidash"
+      }
+    ],
+    "slowpoke_galarian": [
+      {
+        "id": "slowbro_galarian"
+      },
+      {
+        "id": "slowking_galarian"
+      }
+    ],
+    "slowpoke": [
+      {
+        "id": "slowbro"
+      },
+      {
+        "id": "slowking"
+      }
+    ],
+    "magnemite": [
+      {
+        "id": "magneton"
+      }
+    ],
+    "magneton": [
+      {
+        "id": "magnezone"
+      }
+    ],
+    "farfetchd_galarian": [
+      {
+        "id": "sirfetchd"
+      }
+    ],
+    "doduo": [
+      {
+        "id": "dodrio"
+      }
+    ],
+    "seel": [
+      {
+        "id": "dewgong"
+      }
+    ],
+    "grimer_alolan": [
+      {
+        "id": "muk_alolan"
+      }
+    ],
+    "grimer": [
+      {
+        "id": "muk"
+      }
+    ],
+    "shellder": [
+      {
+        "id": "cloyster"
+      }
+    ],
+    "gastly": [
+      {
+        "id": "haunter"
+      }
+    ],
+    "haunter": [
+      {
+        "id": "gengar"
+      }
+    ],
+    "onix": [
+      {
+        "id": "steelix"
+      }
+    ],
+    "drowzee": [
+      {
+        "id": "hypno"
+      }
+    ],
+    "krabby": [
+      {
+        "id": "kingler"
+      }
+    ],
+    "voltorb_hisuian": [
+      {
+        "id": "electrode_hisuian"
+      }
+    ],
+    "voltorb": [
+      {
+        "id": "electrode"
+      }
+    ],
+    "exeggcute": [
+      {
+        "id": "exeggutor"
+      }
+    ],
+    "cubone": [
+      {
+        "id": "marowak"
+      }
+    ],
+    "lickitung": [
+      {
+        "id": "lickilicky"
+      }
+    ],
+    "koffing": [
+      {
+        "id": "weezing"
+      }
+    ],
+    "rhyhorn": [
+      {
+        "id": "rhydon"
+      }
+    ],
+    "rhydon": [
+      {
+        "id": "rhyperior"
+      }
+    ],
+    "chansey": [
+      {
+        "id": "blissey"
+      }
+    ],
+    "tangela": [
+      {
+        "id": "tangrowth"
+      }
+    ],
+    "horsea": [
+      {
+        "id": "seadra"
+      }
+    ],
+    "seadra": [
+      {
+        "id": "kingdra"
+      }
+    ],
+    "goldeen": [
+      {
+        "id": "seaking"
+      }
+    ],
+    "staryu": [
+      {
+        "id": "starmie"
+      }
+    ],
+    "mr_mime_galarian": [
+      {
+        "id": "mr_rime"
+      }
+    ],
+    "scyther": [
+      {
+        "id": "scizor"
+      }
+    ],
+    "electabuzz": [
+      {
+        "id": "electivire"
+      }
+    ],
+    "magmar": [
+      {
+        "id": "magmortar"
+      }
+    ],
+    "magikarp": [
+      {
+        "id": "gyarados"
+      }
+    ],
+    "eevee": [
+      {
+        "id": "vaporeon"
+      },
+      {
+        "id": "jolteon"
+      },
+      {
+        "id": "flareon"
+      },
+      {
+        "id": "espeon"
+      },
+      {
+        "id": "umbreon"
+      },
+      {
+        "id": "leafeon"
+      },
+      {
+        "id": "glaceon"
+      },
+      {
+        "id": "sylveon"
+      }
+    ],
+    "porygon": [
+      {
+        "id": "porygon2"
+      }
+    ],
+    "omanyte": [
+      {
+        "id": "omastar"
+      }
+    ],
+    "kabuto": [
+      {
+        "id": "kabutops"
+      }
+    ],
+    "dratini": [
+      {
+        "id": "dragonair"
+      }
+    ],
+    "dragonair": [
+      {
+        "id": "dragonite"
+      }
+    ],
+    "chikorita": [
+      {
+        "id": "bayleef"
+      }
+    ],
+    "bayleef": [
+      {
+        "id": "meganium"
+      }
+    ],
+    "cyndaquil": [
+      {
+        "id": "quilava"
+      }
+    ],
+    "quilava": [
+      {
+        "id": "typhlosion"
+      }
+    ],
+    "totodile": [
+      {
+        "id": "croconaw"
+      }
+    ],
+    "croconaw": [
+      {
+        "id": "feraligatr"
+      }
+    ],
+    "sentret": [
+      {
+        "id": "furret"
+      }
+    ],
+    "hoothoot": [
+      {
+        "id": "noctowl"
+      }
+    ],
+    "ledyba": [
+      {
+        "id": "ledian"
+      }
+    ],
+    "spinarak": [
+      {
+        "id": "ariados"
+      }
+    ],
+    "chinchou": [
+      {
+        "id": "lanturn"
+      }
+    ],
+    "pichu": [
+      {
+        "id": "pikachu"
+      }
+    ],
+    "cleffa": [
+      {
+        "id": "clefairy"
+      }
+    ],
+    "igglybuff": [
+      {
+        "id": "jigglypuff"
+      }
+    ],
+    "togepi": [
+      {
+        "id": "togetic"
+      }
+    ],
+    "togetic": [
+      {
+        "id": "togekiss"
+      }
+    ],
+    "natu": [
+      {
+        "id": "xatu"
+      }
+    ],
+    "mareep": [
+      {
+        "id": "flaaffy"
+      }
+    ],
+    "flaaffy": [
+      {
+        "id": "ampharos"
+      }
+    ],
+    "marill": [
+      {
+        "id": "azumarill"
+      }
+    ],
+    "hoppip": [
+      {
+        "id": "skiploom"
+      }
+    ],
+    "skiploom": [
+      {
+        "id": "jumpluff"
+      }
+    ],
+    "aipom": [
+      {
+        "id": "ambipom"
+      }
+    ],
+    "sunkern": [
+      {
+        "id": "sunflora"
+      }
+    ],
+    "yanma": [
+      {
+        "id": "yanmega"
+      }
+    ],
+    "wooper": [
+      {
+        "id": "quagsire"
+      }
+    ],
+    "wooper_paldean": [
+      {
+        "id": "clodsire"
+      }
+    ],
+    "murkrow": [
+      {
+        "id": "honchkrow"
+      }
+    ],
+    "misdreavus": [
+      {
+        "id": "mismagius"
+      }
+    ],
+    "pineco": [
+      {
+        "id": "forretress"
+      }
+    ],
+    "dunsparce": [
+      {
+        "id": "dudunsparce"
+      }
+    ],
+    "gligar": [
+      {
+        "id": "gliscor"
+      }
+    ],
+    "snubbull": [
+      {
+        "id": "granbull"
+      }
+    ],
+    "qwilfish_hisuian": [
+      {
+        "id": "overqwil"
+      }
+    ],
+    "sneasel_hisuian": [
+      {
+        "id": "sneasler"
+      }
+    ],
+    "sneasel": [
+      {
+        "id": "weavile"
+      }
+    ],
+    "teddiursa": [
+      {
+        "id": "ursaring"
+      }
+    ],
+    "ursaring": [
+      {
+        "id": "ursaluna"
+      }
+    ],
+    "slugma": [
+      {
+        "id": "magcargo"
+      }
+    ],
+    "swinub": [
+      {
+        "id": "piloswine"
+      }
+    ],
+    "piloswine": [
+      {
+        "id": "mamoswine"
+      }
+    ],
+    "corsola_galarian": [
+      {
+        "id": "cursola"
+      }
+    ],
+    "remoraid": [
+      {
+        "id": "octillery"
+      }
+    ],
+    "houndour": [
+      {
+        "id": "houndoom"
+      }
+    ],
+    "phanpy": [
+      {
+        "id": "donphan"
+      }
+    ],
+    "porygon2": [
+      {
+        "id": "porygon_z"
+      }
+    ],
+    "tyrogue": [
+      {
+        "id": "hitmonlee"
+      },
+      {
+        "id": "hitmonchan"
+      },
+      {
+        "id": "hitmontop"
+      }
+    ],
+    "smoochum": [
+      {
+        "id": "jynx"
+      }
+    ],
+    "elekid": [
+      {
+        "id": "electabuzz"
+      }
+    ],
+    "magby": [
+      {
+        "id": "magmar"
+      }
+    ],
+    "larvitar": [
+      {
+        "id": "pupitar"
+      }
+    ],
+    "pupitar": [
+      {
+        "id": "tyranitar"
+      }
+    ],
+    "treecko": [
+      {
+        "id": "grovyle"
+      }
+    ],
+    "grovyle": [
+      {
+        "id": "sceptile"
+      }
+    ],
+    "torchic": [
+      {
+        "id": "combusken"
+      }
+    ],
+    "combusken": [
+      {
+        "id": "blaziken"
+      }
+    ],
+    "mudkip": [
+      {
+        "id": "marshtomp"
+      }
+    ],
+    "marshtomp": [
+      {
+        "id": "swampert"
+      }
+    ],
+    "poochyena": [
+      {
+        "id": "mightyena"
+      }
+    ],
+    "zigzagoon_galarian": [
+      {
+        "id": "linoone_galarian"
+      }
+    ],
+    "zigzagoon": [
+      {
+        "id": "linoone"
+      }
+    ],
+    "linoone_galarian": [
+      {
+        "id": "obstagoon"
+      }
+    ],
+    "wurmple": [
+      {
+        "id": "silcoon"
+      },
+      {
+        "id": "cascoon"
+      }
+    ],
+    "silcoon": [
+      {
+        "id": "beautifly"
+      }
+    ],
+    "cascoon": [
+      {
+        "id": "dustox"
+      }
+    ],
+    "lotad": [
+      {
+        "id": "lombre"
+      }
+    ],
+    "lombre": [
+      {
+        "id": "ludicolo"
+      }
+    ],
+    "seedot": [
+      {
+        "id": "nuzleaf"
+      }
+    ],
+    "nuzleaf": [
+      {
+        "id": "shiftry"
+      }
+    ],
+    "taillow": [
+      {
+        "id": "swellow"
+      }
+    ],
+    "wingull": [
+      {
+        "id": "pelipper"
+      }
+    ],
+    "ralts": [
+      {
+        "id": "kirlia"
+      }
+    ],
+    "kirlia": [
+      {
+        "id": "gallade",
+        "gender": "Male"
+      },
+      {
+        "id": "gardevoir"
+      }
+    ],
+    "surskit": [
+      {
+        "id": "masquerain"
+      }
+    ],
+    "shroomish": [
+      {
+        "id": "breloom"
+      }
+    ],
+    "slakoth": [
+      {
+        "id": "vigoroth"
+      }
+    ],
+    "vigoroth": [
+      {
+        "id": "slaking"
+      }
+    ],
+    "nincada": [
+      {
+        "id": "ninjask"
+      }
+    ],
+    "whismur": [
+      {
+        "id": "loudred"
+      }
+    ],
+    "loudred": [
+      {
+        "id": "exploud"
+      }
+    ],
+    "makuhita": [
+      {
+        "id": "hariyama"
+      }
+    ],
+    "azurill": [
+      {
+        "id": "marill"
+      }
+    ],
+    "nosepass": [
+      {
+        "id": "probopass"
+      }
+    ],
+    "skitty": [
+      {
+        "id": "delcatty"
+      }
+    ],
+    "aron": [
+      {
+        "id": "lairon"
+      }
+    ],
+    "lairon": [
+      {
+        "id": "aggron"
+      }
+    ],
+    "meditite": [
+      {
+        "id": "medicham"
+      }
+    ],
+    "electrike": [
+      {
+        "id": "manectric"
+      }
+    ],
+    "roselia": [
+      {
+        "id": "roserade"
+      }
+    ],
+    "gulpin": [
+      {
+        "id": "swalot"
+      }
+    ],
+    "carvanha": [
+      {
+        "id": "sharpedo"
+      }
+    ],
+    "wailmer": [
+      {
+        "id": "wailord"
+      }
+    ],
+    "numel": [
+      {
+        "id": "camerupt"
+      }
+    ],
+    "spoink": [
+      {
+        "id": "grumpig"
+      }
+    ],
+    "trapinch": [
+      {
+        "id": "vibrava"
+      }
+    ],
+    "vibrava": [
+      {
+        "id": "flygon"
+      }
+    ],
+    "cacnea": [
+      {
+        "id": "cacturne"
+      }
+    ],
+    "swablu": [
+      {
+        "id": "altaria"
+      }
+    ],
+    "barboach": [
+      {
+        "id": "whiscash"
+      }
+    ],
+    "corphish": [
+      {
+        "id": "crawdaunt"
+      }
+    ],
+    "baltoy": [
+      {
+        "id": "claydol"
+      }
+    ],
+    "lileep": [
+      {
+        "id": "cradily"
+      }
+    ],
+    "anorith": [
+      {
+        "id": "armaldo"
+      }
+    ],
+    "feebas": [
+      {
+        "id": "milotic"
+      }
+    ],
+    "shuppet": [
+      {
+        "id": "banette"
+      }
+    ],
+    "duskull": [
+      {
+        "id": "dusclops"
+      }
+    ],
+    "dusclops": [
+      {
+        "id": "dusknoir"
+      }
+    ],
+    "wynaut": [
+      {
+        "id": "wobbuffet"
+      }
+    ],
+    "snorunt": [
+      {
+        "id": "froslass",
+        "gender": "Female"
+      },
+      {
+        "id": "glalie"
+      }
+    ],
+    "spheal": [
+      {
+        "id": "sealeo"
+      }
+    ],
+    "sealeo": [
+      {
+        "id": "walrein"
+      }
+    ],
+    "clamperl": [
+      {
+        "id": "huntail"
+      },
+      {
+        "id": "gorebyss"
+      }
+    ],
+    "bagon": [
+      {
+        "id": "shelgon"
+      }
+    ],
+    "shelgon": [
+      {
+        "id": "salamence"
+      }
+    ],
+    "beldum": [
+      {
+        "id": "metang"
+      }
+    ],
+    "metang": [
+      {
+        "id": "metagross"
+      }
+    ],
+    "turtwig": [
+      {
+        "id": "grotle"
+      }
+    ],
+    "grotle": [
+      {
+        "id": "torterra"
+      }
+    ],
+    "chimchar": [
+      {
+        "id": "monferno"
+      }
+    ],
+    "monferno": [
+      {
+        "id": "infernape"
+      }
+    ],
+    "piplup": [
+      {
+        "id": "prinplup"
+      }
+    ],
+    "prinplup": [
+      {
+        "id": "empoleon"
+      }
+    ],
+    "starly": [
+      {
+        "id": "staravia"
+      }
+    ],
+    "staravia": [
+      {
+        "id": "staraptor"
+      }
+    ],
+    "bidoof": [
+      {
+        "id": "bibarel"
+      }
+    ],
+    "kricketot": [
+      {
+        "id": "kricketune"
+      }
+    ],
+    "shinx": [
+      {
+        "id": "luxio"
+      }
+    ],
+    "luxio": [
+      {
+        "id": "luxray"
+      }
+    ],
+    "budew": [
+      {
+        "id": "roselia"
+      }
+    ],
+    "cranidos": [
+      {
+        "id": "rampardos"
+      }
+    ],
+    "shieldon": [
+      {
+        "id": "bastiodon"
+      }
+    ],
+    "burmy_plant": [
+      {
+        "id": "wormadam_plant",
+        "gender": "Female"
+      },
+      {
+        "id": "mothim",
+        "gender": "Male"
+      }
+    ],
+    "burmy_sandy": [
+      {
+        "id": "wormadam_sandy",
+        "gender": "Female"
+      },
+      {
+        "id": "mothim",
+        "gender": "Male"
+      }
+    ],
+    "burmy_trash": [
+      {
+        "id": "wormadam_trash",
+        "gender": "Female"
+      },
+      {
+        "id": "mothim",
+        "gender": "Male"
+      }
+    ],
+    "combee": [
+      {
+        "id": "vespiquen",
+        "gender": "Female"
+      }
+    ],
+    "buizel": [
+      {
+        "id": "floatzel"
+      }
+    ],
+    "cherubi": [
+      {
+        "id": "cherrim_overcast"
+      },
+      {
+        "id": "cherrim_sunny"
+      }
+    ],
+    "shellos": [
+      {
+        "id": "gastrodon"
+      }
+    ],
+    "drifloon": [
+      {
+        "id": "drifblim"
+      }
+    ],
+    "buneary": [
+      {
+        "id": "lopunny"
+      }
+    ],
+    "glameow": [
+      {
+        "id": "purugly"
+      }
+    ],
+    "chingling": [
+      {
+        "id": "chimecho"
+      }
+    ],
+    "stunky": [
+      {
+        "id": "skuntank"
+      }
+    ],
+    "bronzor": [
+      {
+        "id": "bronzong"
+      }
+    ],
+    "bonsly": [
+      {
+        "id": "sudowoodo"
+      }
+    ],
+    "mime_jr": [
+      {
+        "id": "mr_mime"
+      }
+    ],
+    "happiny": [
+      {
+        "id": "chansey"
+      }
+    ],
+    "gible": [
+      {
+        "id": "gabite"
+      }
+    ],
+    "gabite": [
+      {
+        "id": "garchomp"
+      }
+    ],
+    "munchlax": [
+      {
+        "id": "snorlax"
+      }
+    ],
+    "riolu": [
+      {
+        "id": "lucario"
+      }
+    ],
+    "hippopotas": [
+      {
+        "id": "hippowdon"
+      }
+    ],
+    "skorupi": [
+      {
+        "id": "drapion"
+      }
+    ],
+    "croagunk": [
+      {
+        "id": "toxicroak"
+      }
+    ],
+    "finneon": [
+      {
+        "id": "lumineon"
+      }
+    ],
+    "mantyke": [
+      {
+        "id": "mantine"
+      }
+    ],
+    "snover": [
+      {
+        "id": "abomasnow"
+      }
+    ],
+    "snivy": [
+      {
+        "id": "servine"
+      }
+    ],
+    "servine": [
+      {
+        "id": "serperior"
+      }
+    ],
+    "tepig": [
+      {
+        "id": "pignite"
+      }
+    ],
+    "pignite": [
+      {
+        "id": "emboar"
+      }
+    ],
+    "oshawott": [
+      {
+        "id": "dewott"
+      }
+    ],
+    "dewott": [
+      {
+        "id": "samurott"
+      }
+    ],
+    "patrat": [
+      {
+        "id": "watchog"
+      }
+    ],
+    "lillipup": [
+      {
+        "id": "herdier"
+      }
+    ],
+    "herdier": [
+      {
+        "id": "stoutland"
+      }
+    ],
+    "purrloin": [
+      {
+        "id": "liepard"
+      }
+    ],
+    "pansage": [
+      {
+        "id": "simisage"
+      }
+    ],
+    "pansear": [
+      {
+        "id": "simisear"
+      }
+    ],
+    "panpour": [
+      {
+        "id": "simipour"
+      }
+    ],
+    "munna": [
+      {
+        "id": "musharna"
+      }
+    ],
+    "pidove": [
+      {
+        "id": "tranquill"
+      }
+    ],
+    "tranquill": [
+      {
+        "id": "unfezant"
+      }
+    ],
+    "blitzle": [
+      {
+        "id": "zebstrika"
+      }
+    ],
+    "roggenrola": [
+      {
+        "id": "boldore"
+      }
+    ],
+    "boldore": [
+      {
+        "id": "gigalith"
+      }
+    ],
+    "woobat": [
+      {
+        "id": "swoobat"
+      }
+    ],
+    "drilbur": [
+      {
+        "id": "excadrill"
+      }
+    ],
+    "timburr": [
+      {
+        "id": "gurdurr"
+      }
+    ],
+    "gurdurr": [
+      {
+        "id": "conkeldurr"
+      }
+    ],
+    "tympole": [
+      {
+        "id": "palpitoad"
+      }
+    ],
+    "palpitoad": [
+      {
+        "id": "seismitoad"
+      }
+    ],
+    "sewaddle": [
+      {
+        "id": "swadloon"
+      }
+    ],
+    "swadloon": [
+      {
+        "id": "leavanny"
+      }
+    ],
+    "venipede": [
+      {
+        "id": "whirlipede"
+      }
+    ],
+    "whirlipede": [
+      {
+        "id": "scolipede"
+      }
+    ],
+    "cottonee": [
+      {
+        "id": "whimsicott"
+      }
+    ],
+    "petilil": [
+      {
+        "id": "lilligant"
+      }
+    ],
+    "sandile": [
+      {
+        "id": "krokorok"
+      }
+    ],
+    "krokorok": [
+      {
+        "id": "krookodile"
+      }
+    ],
+    "darumaka_galarian": [
+      {
+        "id": "darmanitan_galarian_standard"
+      }
+    ],
+    "darumaka": [
+      {
+        "id": "darmanitan_standard"
+      }
+    ],
+    "dwebble": [
+      {
+        "id": "crustle"
+      }
+    ],
+    "scraggy": [
+      {
+        "id": "scrafty"
+      }
+    ],
+    "yamask_galarian": [
+      {
+        "id": "runerigus"
+      }
+    ],
+    "yamask": [
+      {
+        "id": "cofagrigus"
+      }
+    ],
+    "tirtouga": [
+      {
+        "id": "carracosta"
+      }
+    ],
+    "archen": [
+      {
+        "id": "archeops"
+      }
+    ],
+    "trubbish": [
+      {
+        "id": "garbodor"
+      }
+    ],
+    "zorua_hisuian": [
+      {
+        "id": "zoroark_hisuian"
+      }
+    ],
+    "zorua": [
+      {
+        "id": "zoroark"
+      }
+    ],
+    "minccino": [
+      {
+        "id": "cinccino"
+      }
+    ],
+    "gothita": [
+      {
+        "id": "gothorita"
+      }
+    ],
+    "gothorita": [
+      {
+        "id": "gothitelle"
+      }
+    ],
+    "solosis": [
+      {
+        "id": "duosion"
+      }
+    ],
+    "duosion": [
+      {
+        "id": "reuniclus"
+      }
+    ],
+    "ducklett": [
+      {
+        "id": "swanna"
+      }
+    ],
+    "vanillite": [
+      {
+        "id": "vanillish"
+      }
+    ],
+    "vanillish": [
+      {
+        "id": "vanilluxe"
+      }
+    ],
+    "deerling": [
+      {
+        "id": "sawsbuck"
+      }
+    ],
+    "karrablast": [
+      {
+        "id": "escavalier"
+      }
+    ],
+    "foongus": [
+      {
+        "id": "amoonguss"
+      }
+    ],
+    "frillish": [
+      {
+        "id": "jellicent"
+      }
+    ],
+    "joltik": [
+      {
+        "id": "galvantula"
+      }
+    ],
+    "ferroseed": [
+      {
+        "id": "ferrothorn"
+      }
+    ],
+    "klink": [
+      {
+        "id": "klang"
+      }
+    ],
+    "klang": [
+      {
+        "id": "klinklang"
+      }
+    ],
+    "tynamo": [
+      {
+        "id": "eelektrik"
+      }
+    ],
+    "eelektrik": [
+      {
+        "id": "eelektross"
+      }
+    ],
+    "elgyem": [
+      {
+        "id": "beheeyem"
+      }
+    ],
+    "litwick": [
+      {
+        "id": "lampent"
+      }
+    ],
+    "lampent": [
+      {
+        "id": "chandelure"
+      }
+    ],
+    "axew": [
+      {
+        "id": "fraxure"
+      }
+    ],
+    "fraxure": [
+      {
+        "id": "haxorus"
+      }
+    ],
+    "cubchoo": [
+      {
+        "id": "beartic"
+      }
+    ],
+    "shelmet": [
+      {
+        "id": "accelgor"
+      }
+    ],
+    "mienfoo": [
+      {
+        "id": "mienshao"
+      }
+    ],
+    "golett": [
+      {
+        "id": "golurk"
+      }
+    ],
+    "pawniard": [
+      {
+        "id": "bisharp"
+      }
+    ],
+    "bisharp": [
+      {
+        "id": "kingambit"
+      }
+    ],
+    "rufflet": [
+      {
+        "id": "braviary"
+      }
+    ],
+    "vullaby": [
+      {
+        "id": "mandibuzz"
+      }
+    ],
+    "deino": [
+      {
+        "id": "zweilous"
+      }
+    ],
+    "zweilous": [
+      {
+        "id": "hydreigon"
+      }
+    ],
+    "larvesta": [
+      {
+        "id": "volcarona"
+      }
+    ],
+    "chespin": [
+      {
+        "id": "quilladin"
+      }
+    ],
+    "quilladin": [
+      {
+        "id": "chesnaught"
+      }
+    ],
+    "fennekin": [
+      {
+        "id": "braixen"
+      }
+    ],
+    "braixen": [
+      {
+        "id": "delphox"
+      }
+    ],
+    "froakie": [
+      {
+        "id": "frogadier"
+      }
+    ],
+    "frogadier": [
+      {
+        "id": "greninja"
+      }
+    ],
+    "bunnelby": [
+      {
+        "id": "diggersby"
+      }
+    ],
+    "fletchling": [
+      {
+        "id": "fletchinder"
+      }
+    ],
+    "fletchinder": [
+      {
+        "id": "talonflame"
+      }
+    ],
+    "scatterbug": [
+      {
+        "id": "spewpa"
+      }
+    ],
+    "spewpa": [
+      {
+        "id": "vivillon"
+      }
+    ],
+    "litleo": [
+      {
+        "id": "pyroar"
+      }
+    ],
+    "flabebe": [
+      {
+        "id": "floette"
+      }
+    ],
+    "floette": [
+      {
+        "id": "florges"
+      }
+    ],
+    "skiddo": [
+      {
+        "id": "gogoat"
+      }
+    ],
+    "pancham": [
+      {
+        "id": "pangoro"
+      }
+    ],
+    "espurr": [
+      {
+        "id": "meowstic",
+        "gender": "Male"
+      },
+      {
+        "id": "meowstic_female",
+        "gender": "Female"
+      }
+    ],
+    "honedge": [
+      {
+        "id": "doublade"
+      }
+    ],
+    "doublade": [
+      {
+        "id": "aegislash_shield"
+      }
+    ],
+    "spritzee": [
+      {
+        "id": "aromatisse"
+      }
+    ],
+    "swirlix": [
+      {
+        "id": "slurpuff"
+      }
+    ],
+    "inkay": [
+      {
+        "id": "malamar"
+      }
+    ],
+    "binacle": [
+      {
+        "id": "barbaracle"
+      }
+    ],
+    "skrelp": [
+      {
+        "id": "dragalge"
+      }
+    ],
+    "clauncher": [
+      {
+        "id": "clawitzer"
+      }
+    ],
+    "helioptile": [
+      {
+        "id": "heliolisk"
+      }
+    ],
+    "tyrunt": [
+      {
+        "id": "tyrantrum"
+      }
+    ],
+    "amaura": [
+      {
+        "id": "aurorus"
+      }
+    ],
+    "goomy": [
+      {
+        "id": "sliggoo"
+      }
+    ],
+    "sliggoo": [
+      {
+        "id": "goodra"
+      }
+    ],
+    "phantump": [
+      {
+        "id": "trevenant"
+      }
+    ],
+    "pumpkaboo_average": [
+      {
+        "id": "gourgeist_average"
+      }
+    ],
+    "pumpkaboo_large": [
+      {
+        "id": "gourgeist_large"
+      }
+    ],
+    "pumpkaboo_small": [
+      {
+        "id": "gourgeist_small"
+      }
+    ],
+    "pumpkaboo_super": [
+      {
+        "id": "gourgeist_super"
+      }
+    ],
+    "bergmite": [
+      {
+        "id": "avalugg"
+      }
+    ],
+    "noibat": [
+      {
+        "id": "noivern"
+      }
+    ],
+    "rowlet": [
+      {
+        "id": "dartrix"
+      }
+    ],
+    "dartrix": [
+      {
+        "id": "decidueye"
+      }
+    ],
+    "litten": [
+      {
+        "id": "torracat"
+      }
+    ],
+    "torracat": [
+      {
+        "id": "incineroar"
+      }
+    ],
+    "popplio": [
+      {
+        "id": "brionne"
+      }
+    ],
+    "brionne": [
+      {
+        "id": "primarina"
+      }
+    ],
+    "pikipek": [
+      {
+        "id": "trumbeak"
+      }
+    ],
+    "trumbeak": [
+      {
+        "id": "toucannon"
+      }
+    ],
+    "yungoos": [
+      {
+        "id": "gumshoos"
+      }
+    ],
+    "grubbin": [
+      {
+        "id": "charjabug"
+      }
+    ],
+    "charjabug": [
+      {
+        "id": "vikavolt"
+      }
+    ],
+    "crabrawler": [
+      {
+        "id": "crabominable"
+      }
+    ],
+    "cutiefly": [
+      {
+        "id": "ribombee"
+      }
+    ],
+    "rockruff": [
+      {
+        "id": "lycanroc_dusk"
+      },
+      {
+        "id": "lycanroc_midday"
+      },
+      {
+        "id": "lycanroc_midnight"
+      }
+    ],
+    "mareanie": [
+      {
+        "id": "toxapex"
+      }
+    ],
+    "mudbray": [
+      {
+        "id": "mudsdale"
+      }
+    ],
+    "dewpider": [
+      {
+        "id": "araquanid"
+      }
+    ],
+    "fomantis": [
+      {
+        "id": "lurantis"
+      }
+    ],
+    "morelull": [
+      {
+        "id": "shiinotic"
+      }
+    ],
+    "salandit": [
+      {
+        "id": "salazzle",
+        "gender": "Female"
+      }
+    ],
+    "stufful": [
+      {
+        "id": "bewear"
+      }
+    ],
+    "bounsweet": [
+      {
+        "id": "steenee"
+      }
+    ],
+    "steenee": [
+      {
+        "id": "tsareena"
+      }
+    ],
+    "wimpod": [
+      {
+        "id": "golisopod"
+      }
+    ],
+    "sandygast": [
+      {
+        "id": "palossand"
+      }
+    ],
+    "type_null": [
+      {
+        "id": "silvally"
+      }
+    ],
+    "jangmo_o": [
+      {
+        "id": "hakamo_o"
+      }
+    ],
+    "hakamo_o": [
+      {
+        "id": "kommo_o"
+      }
+    ],
+    "cosmog": [
+      {
+        "id": "cosmoem"
+      }
+    ],
+    "cosmoem": [
+      {
+        "id": "solgaleo"
+      },
+      {
+        "id": "lunala"
+      }
+    ],
+    "poipole": [
+      {
+        "id": "naganadel"
+      }
+    ],
+    "meltan": [
+      {
+        "id": "melmetal"
+      }
+    ],
+    "grookey": [
+      {
+        "id": "thwackey"
+      }
+    ],
+    "thwackey": [
+      {
+        "id": "rillaboom"
+      }
+    ],
+    "scorbunny": [
+      {
+        "id": "raboot"
+      }
+    ],
+    "raboot": [
+      {
+        "id": "cinderace"
+      }
+    ],
+    "sobble": [
+      {
+        "id": "drizzile"
+      }
+    ],
+    "drizzile": [
+      {
+        "id": "inteleon"
+      }
+    ],
+    "skwovet": [
+      {
+        "id": "greedent"
+      }
+    ],
+    "rookidee": [
+      {
+        "id": "corvisquire"
+      }
+    ],
+    "corvisquire": [
+      {
+        "id": "corviknight"
+      }
+    ],
+    "blipbug": [
+      {
+        "id": "dottler"
+      }
+    ],
+    "dottler": [
+      {
+        "id": "orbeetle"
+      }
+    ],
+    "nickit": [
+      {
+        "id": "thievul"
+      }
+    ],
+    "gossifleur": [
+      {
+        "id": "eldegoss"
+      }
+    ],
+    "wooloo": [
+      {
+        "id": "dubwool"
+      }
+    ],
+    "chewtle": [
+      {
+        "id": "drednaw"
+      }
+    ],
+    "yamper": [
+      {
+        "id": "boltund"
+      }
+    ],
+    "rolycoly": [
+      {
+        "id": "carkol"
+      }
+    ],
+    "carkol": [
+      {
+        "id": "coalossal"
+      }
+    ],
+    "applin": [
+      {
+        "id": "appletun"
+      },
+      {
+        "id": "flapple"
+      },
+      {
+        "id": "dipplin"
+      }
+    ],
+    "silicobra": [
+      {
+        "id": "sandaconda"
+      }
+    ],
+    "arrokuda": [
+      {
+        "id": "barraskewda"
+      }
+    ],
+    "toxel": [
+      {
+        "id": "toxtricity_low_key"
+      },
+      {
+        "id": "toxtricity_amped"
+      }
+    ],
+    "sizzlipede": [
+      {
+        "id": "centiskorch"
+      }
+    ],
+    "clobbopus": [
+      {
+        "id": "grapploct"
+      }
+    ],
+    "sinistea": [
+      {
+        "id": "polteageist"
+      }
+    ],
+    "hatenna": [
+      {
+        "id": "hattrem"
+      }
+    ],
+    "hattrem": [
+      {
+        "id": "hatterene"
+      }
+    ],
+    "impidimp": [
+      {
+        "id": "morgrem"
+      }
+    ],
+    "morgrem": [
+      {
+        "id": "grimmsnarl"
+      }
+    ],
+    "milcery": [
+      {
+        "id": "alcremie"
+      }
+    ],
+    "snom": [
+      {
+        "id": "frosmoth"
+      }
+    ],
+    "cufant": [
+      {
+        "id": "copperajah"
+      }
+    ],
+    "dreepy": [
+      {
+        "id": "drakloak"
+      }
+    ],
+    "drakloak": [
+      {
+        "id": "dragapult"
+      }
+    ],
+    "kubfu": [
+      {
+        "id": "urshifu_single_strike"
+      },
+      {
+        "id": "urshifu_rapid_strike"
+      }
+    ],
+    "sprigatito": [
+      {
+        "id": "floragato"
+      }
+    ],
+    "floragato": [
+      {
+        "id": "meowscarada"
+      }
+    ],
+    "fuecoco": [
+      {
+        "id": "crocalor"
+      }
+    ],
+    "crocalor": [
+      {
+        "id": "skeledirge"
+      }
+    ],
+    "quaxly": [
+      {
+        "id": "quaxwell"
+      }
+    ],
+    "quaxwell": [
+      {
+        "id": "quaquaval"
+      }
+    ],
+    "lechonk": [
+      {
+        "id": "oinkologne",
+        "gender": "Male"
+      },
+      {
+        "id": "oinkologne_female",
+        "gender": "Female"
+      }
+    ],
+    "tarountula": [
+      {
+        "id": "spidops"
+      }
+    ],
+    "nymble": [
+      {
+        "id": "lokix"
+      }
+    ],
+    "pawmi": [
+      {
+        "id": "pawmo"
+      }
+    ],
+    "pawmo": [
+      {
+        "id": "pawmot"
+      }
+    ],
+    "tandemaus": [
+      {
+        "id": "maushold_family_of_four"
+      },
+      {
+        "id": "maushold_family_of_three"
+      }
+    ],
+    "fidough": [
+      {
+        "id": "dachsbun"
+      }
+    ],
+    "smoliv": [
+      {
+        "id": "dolliv"
+      }
+    ],
+    "dolliv": [
+      {
+        "id": "arboliva"
+      }
+    ],
+    "nacli": [
+      {
+        "id": "naclstack"
+      }
+    ],
+    "naclstack": [
+      {
+        "id": "garganacl"
+      }
+    ],
+    "charcadet": [
+      {
+        "id": "armarouge"
+      },
+      {
+        "id": "ceruledge"
+      }
+    ],
+    "tadbulb": [
+      {
+        "id": "bellibolt"
+      }
+    ],
+    "wattrel": [
+      {
+        "id": "kilowattrel"
+      }
+    ],
+    "maschiff": [
+      {
+        "id": "mabosstiff"
+      }
+    ],
+    "shroodle": [
+      {
+        "id": "grafaiai"
+      }
+    ],
+    "bramblin": [
+      {
+        "id": "brambleghast"
+      }
+    ],
+    "toedscool": [
+      {
+        "id": "toedscruel"
+      }
+    ],
+    "capsakid": [
+      {
+        "id": "scovillain"
+      }
+    ],
+    "rellor": [
+      {
+        "id": "rabsca"
+      }
+    ],
+    "flittle": [
+      {
+        "id": "espathra"
+      }
+    ],
+    "tinkatink": [
+      {
+        "id": "tinkatuff"
+      }
+    ],
+    "tinkatuff": [
+      {
+        "id": "tinkaton"
+      }
+    ],
+    "wiglett": [
+      {
+        "id": "wugtrio"
+      }
+    ],
+    "finizen": [
+      {
+        "id": "palafin"
+      }
+    ],
+    "varoom": [
+      {
+        "id": "revavroom"
+      }
+    ],
+    "glimmet": [
+      {
+        "id": "glimmora"
+      }
+    ],
+    "greavard": [
+      {
+        "id": "houndstone"
+      }
+    ],
+    "cetoddle": [
+      {
+        "id": "cetitan"
+      }
+    ],
+    "frigibax": [
+      {
+        "id": "arctibax"
+      }
+    ],
+    "arctibax": [
+      {
+        "id": "baxcalibur"
+      }
+    ],
+    "dipplin": [
+      {
+        "id": "hydrapple"
+      }
+    ],
+    "poltchageist": [
+      {
+        "id": "sinistcha"
+      }
+    ],
+    "gimmighoul": [
+      {
+        "id": "gholdengo"
+      }
+    ]
+  }
+}

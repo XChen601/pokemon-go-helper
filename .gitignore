@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.local/
+*.log
+*.traineddata
+.env*
+public/ocr/
