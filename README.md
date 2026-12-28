@@ -28,6 +28,7 @@ Two catches with identical form, CP and IVs count as one. A powered-up Pokémon 
 
 ## Reading the results
 
+- Collection list and grid views show PvPoke overall ranks for both leagues. With **Include evolutions** on, each league shows the highest-ranked eligible form. With it off, each league shows the saved form's rank if eligible. Choose either league's PvPoke sort to put the best ranks first. Entries without an eligible rank stay at the bottom in both directions.
 - A gold star in the Collection marks one winner per evolution family for each category (Overall IV, Great League, and Ultra League). All linked stages and branches compete together. The most recently saved Pokémon wins an exact tie. League stars go to the highest eligible percentile and use the best eligible evolution when **Include evolutions** is enabled. Stars compare the entire collection even when a search hides entries.
 - **Overall IV** is the sum of Attack, Defense and HP IVs divided by 45, expressed as a percentage. For example, 13/15/15 gives 95.6%.
 - **IV rank** compares all 4,096 spreads for one form at their highest half-level at or below 1,500 or 2,500 CP. Stat product is effective Attack × effective Defense × integer HP. The best product is #1. Ties share competition rank. The displayed product percentage compares the selected spread with the best product. Percentile scales the rank from 0 at #4,096 to 100 at #1.

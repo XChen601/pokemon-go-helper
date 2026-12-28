@@ -40,7 +40,7 @@ import { CaptureQueue } from './liveQueue'
 import { countSpeciesCopies, defaultSortDirection, sortCollection, type CollectionSort, type SortDirection } from './collectionSort'
 import { markCollectionLeaders } from './collectionBest'
 import { createCollectionSearch } from './collectionSearch'
-import { bestByLeague, compareFamily } from './evolutions'
+import { bestByLeague, bestPvPokeByLeague, compareFamily, snapshotDate, type PvPokeRank } from './evolutions'
 import { EvolutionTable } from './EvolutionTable'
 import { Insight, LeagueCard, Profile } from './Results'
 import { Portrait } from './Artwork'
@@ -69,6 +69,30 @@ function CollectionBestStar({ metric }: { metric: string }) {
     <span className="collection-best-star" role="img" aria-label={label} title={label}>
       <Star size={13} aria-hidden="true" />
     </span>
+  )
+}
+
+function CollectionPvPokeRank({
+  standing,
+  ivForm,
+  overCap,
+}: {
+  standing: PvPokeRank | undefined
+  ivForm: string
+  overCap: boolean
+}) {
+  if (!standing) return <span>{overCap ? 'PvPoke —' : 'PvPoke unranked'}</span>
+  return (
+    <>
+      <span title={`${standing.pokemon.name} · PvPoke overall on ${snapshotDate}`}>
+        PvPoke #{format(standing.rank)}
+      </span>
+      {standing.pokemon.id !== ivForm && (
+        <span className="best-form" title={standing.pokemon.name}>
+          {standing.pokemon.name}
+        </span>
+      )}
+    </>
   )
 }
 
@@ -124,8 +148,9 @@ function Collection({
       markCollectionLeaders(
         families.map((row) => {
           const ranks = bestByLeague(row.family, include)
+          const pvpokeRanks = bestPvPokeByLeague(row.family, include)
           const hasHighRank = ranks.some(({ result }) => !result.overCap && result.percentile > 95)
-          return { ...row, ranks, hasHighRank }
+          return { ...row, ranks, pvpokeRanks, hasHighRank }
         }),
       ),
     [families, include],
@@ -221,6 +246,8 @@ function Collection({
             <option value="copies">Species copies</option>
             <option value="great">Great League percentile</option>
             <option value="ultra">Ultra League percentile</option>
+            <option value="pvpokeGreat">PvPoke Great League rank</option>
+            <option value="pvpokeUltra">PvPoke Ultra League rank</option>
           </select>
           <button
             type="button"
@@ -327,8 +354,8 @@ function Collection({
       </div>
       {include && (
         <p className="compare-note">
-          Best IV percentile per league across each Pokémon and its evolutions. When CP is unknown, all
-          stages are considered. Select a Pokémon for the full comparison.
+          Best IV percentile and PvPoke rank per league across each Pokémon and its eligible evolutions. When CP is
+          unknown, all stages are considered. Select a Pokémon for the full comparison.
         </p>
       )}
       <p className="collection-best-note">
@@ -336,7 +363,7 @@ function Collection({
       </p>
       {visible.length > 0 && layout === 'list' && (
         <div className="collection-list">
-          {visible.map(({ entry, key, pokemon, ranks, family, leaders, hasHighRank }) => {
+          {visible.map(({ entry, key, pokemon, ranks, pvpokeRanks, family, leaders, hasHighRank }) => {
             const checked = activeSelected.has(key)
             return (
               <div
@@ -375,7 +402,7 @@ function Collection({
                     )}
                     {hasHighRank && <span className="high-rank-label">League IV &gt;95%</span>}
                   </div>
-                  {ranks.map(({ result: r, pokemon: best }) => (
+                  {ranks.map(({ result: r, pokemon: best }, i) => (
                     <div className="metric" key={r.cap}>
                       <span>{r.cap === 1500 ? 'Great' : 'Ultra'} League</span>
                       <b className="collection-percent" title={r.overCap ? undefined : 'IV rank #' + format(r.rank)}>
@@ -385,6 +412,7 @@ function Collection({
                         )}
                       </b>
                       {include && !r.overCap && <span>{best.name}</span>}
+                      <CollectionPvPokeRank standing={pvpokeRanks[i]} ivForm={best.id} overCap={r.overCap} />
                     </div>
                   ))}
                 </button>
@@ -404,7 +432,7 @@ function Collection({
       )}
       {visible.length > 0 && layout === 'grid' && (
         <div className="collection-grid">
-          {visible.map(({ entry, key, pokemon, ranks, family, leaders, hasHighRank }) => {
+          {visible.map(({ entry, key, pokemon, ranks, pvpokeRanks, family, leaders, hasHighRank }) => {
             const checked = activeSelected.has(key)
             return (
               <div className={'grid-card' + (hasHighRank ? ' high-rank' : '') + (checked ? ' selected' : '')} key={key}>
@@ -441,7 +469,7 @@ function Collection({
                     {hasHighRank && <span className="high-rank-label">League IV &gt;95%</span>}
                   </div>
                   <div className="grid-leagues">
-                    {ranks.map(({ result: r, pokemon: best }) => {
+                    {ranks.map(({ result: r, pokemon: best }, i) => {
                       const league = r.cap === 1500 ? 'great' : 'ultra'
                       return (
                         <div className="grid-league" key={r.cap}>
@@ -456,6 +484,7 @@ function Collection({
                             )}
                           </b>
                           {include && !r.overCap && <span className="best-form">{best.name}</span>}
+                          <CollectionPvPokeRank standing={pvpokeRanks[i]} ivForm={best.id} overCap={r.overCap} />
                         </div>
                       )
                     })}

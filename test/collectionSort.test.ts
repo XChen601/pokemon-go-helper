@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { countSpeciesCopies, defaultSortDirection, sortCollection } from '../src/collectionSort'
-import { byId } from '../src/rank'
+import { bestByLeague, bestPvPokeByLeague, compareFamily } from '../src/evolutions'
+import { byId, type Entry } from '../src/rank'
 
 function row(name: string, great: number, ultra: number, cp?: number, greatOverCap = false, ultraOverCap = false) {
   return {
@@ -11,6 +12,7 @@ function row(name: string, great: number, ultra: number, cp?: number, greatOverC
       { result: { percentile: great, overCap: greatOverCap } },
       { result: { percentile: ultra, overCap: ultraOverCap } },
     ],
+    pvpokeRanks: [],
   }
 }
 
@@ -35,6 +37,37 @@ test('Great and Ultra League percentiles sort low-to-high or high-to-low indepen
   assert.deepEqual(names(sortCollection(rows, 'great', 'desc')), ['Zubat', 'Abra', 'Pikachu'])
   assert.deepEqual(names(sortCollection(rows, 'ultra', 'asc')), ['Zubat', 'Pikachu', 'Abra'])
   assert.deepEqual(names(sortCollection(rows, 'ultra', 'desc')), ['Abra', 'Pikachu', 'Zubat'])
+})
+
+test('PvPoke sorting uses each league’s displayed rank with unranked and over-cap entries last', () => {
+  const ranked = (name: string, great?: number, ultra?: number) => ({
+    ...row(name, 50, 50),
+    pvpokeRanks: [great ? { rank: great } : undefined, ultra ? { rank: ultra } : undefined],
+  })
+  const unranked = ranked('Ditto')
+  const azumarill = ranked('Azumarill', 39, 825)
+  const feraligatr = ranked('Feraligatr', undefined, 11)
+  const swampert = ranked('Swampert', 72, 49)
+  const tied = { ...swampert, entry: { ...swampert.entry, cp: 1000 } }
+  const items = [unranked, azumarill, feraligatr, swampert, tied]
+  assert.deepEqual(sortCollection(items, 'pvpokeGreat', 'asc'), [azumarill, swampert, tied, unranked, feraligatr])
+  assert.deepEqual(sortCollection(items, 'pvpokeGreat', 'desc'), [swampert, tied, azumarill, unranked, feraligatr])
+  assert.deepEqual(sortCollection(items, 'pvpokeUltra', 'asc'), [feraligatr, swampert, tied, azumarill, unranked])
+  assert.deepEqual(sortCollection(items, 'pvpokeUltra', 'desc'), [azumarill, swampert, tied, feraligatr, unranked])
+})
+
+test('PvPoke uses the best eligible form in each league independently of its IV rank', () => {
+  const entry: Entry = { id: 'totodile', cp: 845, ivs: [0, 15, 10] }
+  const family = compareFamily(entry, 50)
+  assert.deepEqual(bestPvPokeByLeague(family, false).map((r) => r?.pokemon.id), ['totodile', undefined])
+  assert.deepEqual(bestPvPokeByLeague(family, true).map((r) => r?.pokemon.id), ['croconaw', 'feraligatr'])
+
+  const unknownCP = compareFamily({ ...entry, cp: undefined }, 50)
+  assert.equal(bestByLeague(unknownCP, true)[0].pokemon.id, 'croconaw')
+  assert.equal(bestPvPokeByLeague(unknownCP, true)[0]?.pokemon.id, 'feraligatr')
+
+  const overCap = compareFamily({ ...entry, id: 'feraligatr', cp: 2200 }, 50)
+  assert.equal(bestPvPokeByLeague(overCap, true)[0], undefined)
 })
 
 test('CP sorts numerically in either direction with missing CP last', () => {
@@ -143,4 +176,6 @@ test('each sort criterion keeps its existing default direction', () => {
   assert.equal(defaultSortDirection('copies'), 'desc')
   assert.equal(defaultSortDirection('great'), 'desc')
   assert.equal(defaultSortDirection('ultra'), 'desc')
+  assert.equal(defaultSortDirection('pvpokeGreat'), 'asc')
+  assert.equal(defaultSortDirection('pvpokeUltra'), 'asc')
 })

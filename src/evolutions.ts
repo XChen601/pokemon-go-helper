@@ -1,5 +1,5 @@
 import snapshot from './data/leagues.json'
-import { atLevel, byId, leagues, rankIVs, type Entry, type MaxLevel } from './rank'
+import { atLevel, byId, leagues, rankIVs, type Entry, type MaxLevel, type Species } from './rank'
 
 type Branch = { id: string; gender?: string }
 export const branches: Record<string, Branch[]> = snapshot.evolutions
@@ -88,5 +88,19 @@ export function bestByLeague({ rows }: Family, includeEvolutions: boolean) {
       eligible[0] ?? rows[0],
     )
     return { pokemon: winner.pokemon, form: winner.form, result: winner.results[index] }
+  })
+}
+
+export type PvPokeRank = { pokemon: Species; rank: number }
+
+export function bestPvPokeByLeague({ rows }: Family, includeEvolutions: boolean) {
+  const candidates = includeEvolutions ? rows : rows.slice(0, 1)
+  return leagues.map((cap, index) => {
+    let best: PvPokeRank | undefined
+    for (const { pokemon, high } of candidates) {
+      const rank = pokemon.overall[index]
+      if (rank && (!high || high <= cap) && (!best || rank < best.rank)) best = { pokemon, rank }
+    }
+    return best
   })
 }

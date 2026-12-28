@@ -1,17 +1,18 @@
 import { evolutionFamilyId } from './evolutions'
 import { byId, type Entry, type Result } from './rank'
 
-export type CollectionSort = 'recent' | 'name' | 'cp' | 'copies' | 'great' | 'ultra'
+export type CollectionSort = 'recent' | 'name' | 'cp' | 'copies' | 'great' | 'ultra' | 'pvpokeGreat' | 'pvpokeUltra'
 export type SortDirection = 'asc' | 'desc'
 
 type SortableRow = {
   entry: Pick<Entry, 'id' | 'cp'>
   pokemon: { name: string }
   ranks: { result: Pick<Result, 'percentile' | 'overCap'> }[]
+  pvpokeRanks: readonly ({ rank: number } | undefined)[]
 }
 
 export function defaultSortDirection(sort: CollectionSort): SortDirection {
-  return sort === 'name' ? 'asc' : 'desc'
+  return sort === 'name' || sort === 'pvpokeGreat' || sort === 'pvpokeUltra' ? 'asc' : 'desc'
 }
 
 // Count only actual saved entries, optionally grouping all stages of an evolution family.
@@ -77,6 +78,17 @@ export function sortCollection<T extends SortableRow>(
       // Keep each form together, even when several forms have the same number of copies.
       // Entries within a form keep their saved order.
       return a.pokemon.name.localeCompare(b.pokemon.name) || a.entry.id.localeCompare(b.entry.id)
+    })
+  }
+
+  if (sort === 'pvpokeGreat' || sort === 'pvpokeUltra') {
+    const i = sort === 'pvpokeGreat' ? 0 : 1
+    return sorted.sort((a, b) => {
+      const first = a.pvpokeRanks[i]?.rank
+      const second = b.pvpokeRanks[i]?.rank
+      if (first === undefined) return second === undefined ? 0 : 1
+      if (second === undefined) return -1
+      return order * (first - second)
     })
   }
 
