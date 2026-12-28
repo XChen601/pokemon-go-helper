@@ -93,7 +93,7 @@ test('including evolutions counts saved base, intermediate, and final stages tog
   assert.deepEqual(sortCollection(items, 'copies', 'desc', family, true), [items[2], items[0], items[3], items[1], items[4]])
   assert.deepEqual(sortCollection(items, 'copies', 'asc', family, true), [items[4], items[2], items[0], items[3], items[1]])
   assert.deepEqual(sortCollection(items, 'copies', 'desc', exact, false), [items[0], items[3], items[4], items[2], items[1]])
-  // Search may hide most of a family without changing the total or sort order.
+  // Filtering can hide entries without changing the family total or sort order.
   assert.deepEqual(sortCollection([items[4], items[1]], 'copies', 'desc', family, true), [items[1], items[4]])
   assert.equal(countSpeciesCopies(entries.slice(1), true).get('swampert'), 3)
 })

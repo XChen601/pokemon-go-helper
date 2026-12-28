@@ -4,7 +4,6 @@ import {
   atLevel,
   byId,
   currentLevel,
-  example,
   findSpecies,
   formatPercentile,
   rankIVs,
@@ -14,15 +13,16 @@ import {
 import { bestByLeague, branches, compareFamily, evolutionPaths } from '../src/evolutions'
 
 test('appraisal matches CP, HP and competition ranks at level 50', () => {
-  const marowak = byId.get(example.id)!
-  assert.equal(currentLevel(marowak, example), 15)
-  assert.equal(atLevel(marowak.stats, example.ivs, 15).hp, 87)
-  const gl = rankIVs(example, 1500, 50)
+  const entry: Entry = { id: 'marowak_alolan', cp: 776, ivs: [13, 15, 15] }
+  const marowak = byId.get(entry.id)!
+  assert.equal(currentLevel(marowak, entry), 15)
+  assert.equal(atLevel(marowak.stats, entry.ivs, 15).hp, 87)
+  const gl = rankIVs(entry, 1500, 50)
   assert.deepEqual([gl.rank, gl.level, gl.cp, gl.best.ivs], [2957, 28.5, 1476, [0, 14, 14]])
-  const ul = rankIVs(example, 2500, 50)
+  const ul = rankIVs(entry, 2500, 50)
   assert.deepEqual([ul.rank, ul.tied, ul.level, ul.cp], [13, 2, 50, 2049])
   assert.deepEqual(ul.best.ivs, [15, 15, 15])
-  assert.equal(ul.rank, rankIVs({ ...example, ivs: [13, 15, 14] }, 2500, 50).rank)
+  assert.equal(ul.rank, rankIVs({ ...entry, ivs: [13, 15, 14] }, 2500, 50).rank)
 })
 
 test('binary level lookup agrees with independent exhaustive half-level search', () => {

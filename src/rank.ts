@@ -11,7 +11,7 @@ export type MaxLevel = 40 | 50 | 51
 export const leagues: League[] = [1500, 2500]
 export const leagueNames = { 1500: 'Great League', 2500: 'Ultra League' }
 export const format = (n: number) => n.toLocaleString('en-US')
-export const example: Entry = { id: 'marowak_alolan', cp: 776, ivs: [13, 15, 15] }
+export const example: Entry = { id: 'totodile', cp: 845, ivs: [0, 15, 10] }
 export const entryKey = ({ id, ivs, cp }: Entry) => [id, ...ivs, cp].join('/')
 export const ivPercent = (ivs: IVs) => Number((((ivs[0] + ivs[1] + ivs[2]) / 45) * 100).toFixed(1)) + '%'
 export const formatPercentile = (p: number) =>

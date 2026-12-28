@@ -10,6 +10,7 @@ import {
   TriangleAlert,
 } from 'lucide-react'
 import { byId, format, formatPercentile, ivPercent, leagueNames, type Entry, type Result } from './rank'
+import type { bestByLeague } from './evolutions'
 import { LeagueBadge, Portrait, TypeChip } from './Artwork'
 
 export const stats = [
@@ -110,7 +111,7 @@ function Gauge({ result }: { result: Result }) {
   )
 }
 
-export function LeagueCard({ result, open }: { result: Result; open: () => void }) {
+export function LeagueCard({ name, result, open }: { name: string; result: Result; open: () => void }) {
   const { cap, rank, cp, level, relative, overCap } = result
   return (
     <section className={'card league ' + (cap === 1500 ? 'great' : 'ultra')}>
@@ -120,7 +121,9 @@ export function LeagueCard({ result, open }: { result: Result; open: () => void 
             <LeagueBadge cap={cap} />
             <div>
               <h2>{leagueNames[cap]}</h2>
-              <span>{format(cap)} CP limit</span>
+              <span>
+                <strong>{name}</strong> · {format(cap)} CP limit
+              </span>
             </div>
           </div>
           <div className="rank" aria-label={'IV rank ' + rank + ' of 4,096'}>
@@ -156,52 +159,55 @@ export function LeagueCard({ result, open }: { result: Result; open: () => void 
   )
 }
 
-export function Insight({ results, entry, count }: { results: Result[]; entry: Entry; count: number }) {
-  const best = results.filter((r) => !r.overCap).sort((a, b) => a.rank - b.rank)[0]
-  const name = byId.get(entry.id)!.name
-  const over = results.filter((r) => r.overCap)
+export function Insight({ ranks, count }: { ranks: ReturnType<typeof bestByLeague>; count: number }) {
+  const over = ranks.filter(({ result }) => result.overCap)
   const link = count > 0 && (
     <a href="#evolutions">
       Compare {count} evolution{count === 1 ? '' : 's'} ↓
     </a>
   )
-  if (over.length)
+  if (over.length) {
+    const { pokemon, form, result } = over[0]
     return (
       <aside className="insight alert">
         <TriangleAlert />
         <p>
-          <strong>CP limit exceeded</strong> At {format(entry.cp!)} CP, {name} is above the limit for{' '}
-          {over.length > 1 ? 'both leagues' : 'Great League'}. Ranks for lower CP are theoretical. {link}
+          <strong>CP limit exceeded</strong> At {format(form.cp!)} CP, {pokemon.name} is above the limit for{' '}
+          {over.length > 1 ? 'both leagues' : leagueNames[result.cap]}. Ranks for lower CP are theoretical. {link}
         </p>
       </aside>
     )
-  if (entry.cp && results.some((r) => entry.cp! > r.cp))
+  }
+  const aboveTarget = ranks.find(({ form, result }) => form.cp && form.cp > result.cp)
+  if (aboveTarget)
     return (
       <aside className="insight alert">
         <TriangleAlert />
         <p>
-          <strong>Check the level cap</strong> Your current CP is higher than the calculated target. Verify
-          the form and CP, or raise the maximum level in settings. {link}
+          <strong>Check the level cap</strong> {aboveTarget.pokemon.name} exceeds the target CP at the selected
+          maximum level. Verify the form and CP, or raise the maximum level in settings. {link}
         </p>
       </aside>
     )
+  const [great, ultra] = ranks
+  const { pokemon, result: best } = great.result.rank <= ultra.result.rank ? great : ultra
   return (
     <aside className="insight">
       <Lightbulb />
       <p>
         <strong>Rank insight</strong>{' '}
-        {results[0].rank === results[1].rank ? (
-          <>These IVs rank equally in both leagues. Compare the target CP and level before powering up.</>
+        {great.result.rank === ultra.result.rank ? (
+          <>Both league results have the same IV rank. Compare the target CP and level before powering up.</>
         ) : (
           <>
-            {name} ranks higher in <b>{leagueNames[best.cap]}</b>
+            Your best IV rank is for {pokemon.name} in <b>{leagueNames[best.cap]}</b>.
             {best.cp < best.cap * 0.92 ? (
               <>
-                , but reaches only {format(best.cp)} CP at level {best.max}.
+                {' '}That form reaches only {format(best.cp)} CP at level {best.max}.
               </>
             ) : (
               <>
-                . It reaches {format(best.cp)} CP at level {best.level}.
+                {' '}It reaches {format(best.cp)} CP at level {best.level}.
               </>
             )}
           </>

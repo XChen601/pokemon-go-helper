@@ -1,5 +1,5 @@
 import { ArrowDown, ChevronRight, GitFork } from 'lucide-react'
-import { byId, format, leagueNames, leagues, type Entry, type Result } from './rank'
+import { byId, format, formatPercentile, leagueNames, leagues, type Entry, type Result } from './rank'
 import { snapshotDate, type Family } from './evolutions'
 import { LeagueBadge, Portrait } from './Artwork'
 
@@ -21,7 +21,7 @@ export function EvolutionTable({ family, open }: { family: Family; open: (e: Ent
           : levels.length > 1
             ? 'Several levels match your CP. Check the in-game CP preview before evolving.'
             : 'Enter a matching current CP to check whether an evolution will exceed a league limit.'}{' '}
-        Select a rank to see its stats.
+        Select a percentile to see its stats.
       </p>
       <div className="family-header">
         <div>Pokémon</div>
@@ -51,17 +51,18 @@ export function EvolutionTable({ family, open }: { family: Family; open: (e: Ent
             </div>
           </div>
           {results.map((r, j) => {
+            const percentile = formatPercentile(r.percentile)
             const uncertain = !r.overCap && high && high > r.cap
             return (
               <button
                 key={r.cap}
                 className="family-result"
                 onClick={() => open(form, r)}
-                aria-label={pokemon.name + ' ' + leagueNames[r.cap] + ' rank details'}
+                aria-label={`${pokemon.name} ${leagueNames[r.cap]} details, ${percentile} IV percentile`}
               >
                 <span className="mobile-league">{leagueNames[r.cap]}</span>
                 <b>
-                  IV #{format(r.rank)} <ChevronRight size={15} />
+                  {percentile} <ChevronRight size={15} />
                 </b>
                 {r.overCap || uncertain ? (
                   <span className="blocked">{uncertain ? 'Check CP' : 'Over CP limit'}</span>
@@ -77,7 +78,7 @@ export function EvolutionTable({ family, open }: { family: Family; open: (e: Ent
         </div>
       ))}
       <p className="footnote">
-        IV rank compares spreads within each form. PvPoke ranks standard forms against other Pokémon in open
+        IV percentiles compare spreads within each form. PvPoke ranks standard forms against other Pokémon in open
         leagues as of {snapshotDate}. Some paths require a specific gender, event or evolution condition.
       </p>
       <a href="#root" className="to-top">

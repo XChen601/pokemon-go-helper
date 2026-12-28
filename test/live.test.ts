@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { entryKey, example, ivPercent } from '../src/rank'
+import { entryKey, ivPercent, type Entry } from '../src/rank'
 import {
   detectPhone,
   fullFrame,
@@ -15,7 +15,8 @@ import {
 import { captureError, stopCapture, watchVideoFrames } from '../src/liveCapture'
 import { CaptureQueue, maxPending } from '../src/liveQueue'
 
-const marowak: Reading = { ...example, review: false }
+const marowakEntry: Entry = { id: 'marowak_alolan', cp: 776, ivs: [13, 15, 15] }
+const marowak: Reading = { ...marowakEntry, review: false }
 
 const mask = (points: number) => ({ width: 40, height: 2, data: new Uint8ClampedArray(80).fill(255, points) })
 const frame: FrameSignature = { ivs: marowak.ivs, name: mask(25), cp: mask(20) }
@@ -210,13 +211,13 @@ test('only unambiguous forms with a possible current CP can auto-save', () => {
     reviewReason({ id: 'mudkip', ivs: [0, 15, 15], cp: 999, review: false }),
     'CP and IVs don’t match',
   )
-  assert.equal(ivPercent(example.ivs), '95.6%')
+  assert.equal(ivPercent(marowakEntry.ivs), '95.6%')
   assert.equal(ivPercent([0, 0, 0]), '0%')
   assert.equal(ivPercent([15, 15, 15]), '100%')
 })
 
 test('history counts each distinct repeat once and replaces a resolved preview', () => {
-  const item: ScanRecord = { entry: example, key: entryKey(example), status: 'saved' }
+  const item: ScanRecord = { entry: marowakEntry, key: entryKey(marowakEntry), status: 'saved' }
   const repeat: ScanRecord = { ...item, status: 'duplicate' }
   const review = upsertRecord([], { ...item, status: 'review', preview: 'temporary' })
   const saved = upsertRecord(review, item)
@@ -224,7 +225,7 @@ test('history counts each distinct repeat once and replaces a resolved preview',
   const repeated = upsertRecord(saved, repeat)
   assert.deepEqual(repeated, [{ ...item, repeated: true }])
   assert.equal(upsertRecord(repeated, repeat), repeated)
-  const entry = { ...example, cp: 825 }
+  const entry = { ...marowakEntry, cp: 825 }
   assert.equal(upsertRecord(repeated, { ...item, entry, key: entryKey(entry) }).length, 2)
   assert.deepEqual(upsertRecord([repeat], repeat), [repeat])
 })

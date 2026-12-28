@@ -30,7 +30,6 @@ import {
   format,
   formatPercentile,
   ivPercent,
-  normalize,
   type Entry,
   type MaxLevel,
   type Result,
@@ -40,6 +39,7 @@ import type { ScanRecord } from './live'
 import { CaptureQueue } from './liveQueue'
 import { countSpeciesCopies, defaultSortDirection, sortCollection, type CollectionSort, type SortDirection } from './collectionSort'
 import { markCollectionLeaders } from './collectionBest'
+import { createCollectionSearch } from './collectionSearch'
 import { bestByLeague, compareFamily } from './evolutions'
 import { EvolutionTable } from './EvolutionTable'
 import { Insight, LeagueCard, Profile } from './Results'
@@ -121,19 +121,19 @@ function Collection({
   )
   const ranked = useMemo(
     () =>
-      markCollectionLeaders(families.map((row) => ({ ...row, ranks: bestByLeague(row.family, include) }))),
+      markCollectionLeaders(
+        families.map((row) => {
+          const ranks = bestByLeague(row.family, include)
+          const hasHighRank = ranks.some(({ result }) => !result.overCap && result.percentile > 95)
+          return { ...row, ranks, hasHighRank }
+        }),
+      ),
     [families, include],
   )
-  const matching = ranked.filter(({ family, leaders }) => {
-    if (starredOnly && !Object.values(leaders).some(Boolean)) return false
-
-    return family.rows.some(
-      ({ pokemon }, i) =>
-        (include || i === 0) &&
-        (normalize(pokemon.name).includes(normalize(query)) ||
-          String(pokemon.dex).padStart(4, '0').includes(query.replace('#', ''))),
-    )
-  })
+  const matchesSearch = useMemo(() => createCollectionSearch(query, include), [query, include])
+  const matching = ranked.filter(
+    ({ entry, leaders }) => matchesSearch(entry.id) && (!starredOnly || Object.values(leaders).some(Boolean)),
+  )
   const copyCounts = useMemo(() => countSpeciesCopies(items, include), [items, include])
   const visible = sortCollection(matching, sort, direction, copyCounts, include)
   const copyLabel = (id: string) => {
@@ -336,11 +336,13 @@ function Collection({
       </p>
       {visible.length > 0 && layout === 'list' && (
         <div className="collection-list">
-          {visible.map(({ entry, key, pokemon, ranks, family, leaders }) => {
+          {visible.map(({ entry, key, pokemon, ranks, family, leaders, hasHighRank }) => {
             const checked = activeSelected.has(key)
             return (
               <div
-                className={'item' + (selecting ? ' selecting' : '') + (checked ? ' selected' : '')}
+                className={
+                  'item' + (hasHighRank ? ' high-rank' : '') + (selecting ? ' selecting' : '') + (checked ? ' selected' : '')
+                }
                 key={key}
               >
                 <button
@@ -371,6 +373,7 @@ function Collection({
                         {family.rows.length - 1} evolution{family.rows.length > 2 ? 's' : ''}
                       </span>
                     )}
+                    {hasHighRank && <span className="high-rank-label">League IV &gt;95%</span>}
                   </div>
                   {ranks.map(({ result: r, pokemon: best }) => (
                     <div className="metric" key={r.cap}>
@@ -401,10 +404,10 @@ function Collection({
       )}
       {visible.length > 0 && layout === 'grid' && (
         <div className="collection-grid">
-          {visible.map(({ entry, key, pokemon, ranks, family, leaders }) => {
+          {visible.map(({ entry, key, pokemon, ranks, family, leaders, hasHighRank }) => {
             const checked = activeSelected.has(key)
             return (
-              <div className={'grid-card' + (checked ? ' selected' : '')} key={key}>
+              <div className={'grid-card' + (hasHighRank ? ' high-rank' : '') + (checked ? ' selected' : '')} key={key}>
                 <button
                   type="button"
                   className="grid-card-content"
@@ -435,6 +438,7 @@ function Collection({
                         {family.rows.length - 1} evolution{family.rows.length > 2 ? 's' : ''}
                       </span>
                     )}
+                    {hasHighRank && <span className="high-rank-label">League IV &gt;95%</span>}
                   </div>
                   <div className="grid-leagues">
                     {ranks.map(({ result: r, pokemon: best }) => {
@@ -504,6 +508,7 @@ function App() {
   // Captures already accepted keep processing after Stop or a page change.
   const [queue] = useState(() => new CaptureQueue(analyzePixels, setProcessing))
   const [entry, setEntry] = useState<Entry>(example)
+  const [showEvolutions, setShowEvolutions] = useState(true)
   const [collection, setCollection] = useState<Entry[]>(() => {
     const items = load<Entry[]>('rankdex.collection', [])
     return Array.isArray(items)
@@ -529,7 +534,7 @@ function App() {
   const [drag, setDrag] = useState(false)
   const upload = useRef<HTMLInputElement>(null)
   const family = useMemo(() => compareFamily(entry, max), [entry, max])
-  const results = family.rows[0].results
+  const ranks = bestByLeague(family, showEvolutions)
   const saved = collection.some((p) => entryKey(p) === entryKey(entry))
   const close = () => setDialog(null)
   const show = (item: Entry) => {
@@ -767,10 +772,23 @@ function App() {
                 <div className="dashboard">
                   <Profile entry={entry} saved={saved} edit={() => setDialog('edit')} save={save} />
                   <div className="leagues">
-                    {results.map((result) => (
-                      <LeagueCard key={result.cap} result={result} open={() => details(entry, result)} />
+                    <label className="toggle league-toggle">
+                      <input
+                        type="checkbox"
+                        checked={showEvolutions}
+                        onChange={(e) => setShowEvolutions(e.target.checked)}
+                      />
+                      Show evolutions
+                    </label>
+                    {ranks.map(({ pokemon, form, result }) => (
+                      <LeagueCard
+                        key={result.cap}
+                        name={pokemon.name}
+                        result={result}
+                        open={() => details(form, result)}
+                      />
                     ))}
-                    <Insight results={results} entry={entry} count={family.rows.length - 1} />
+                    <Insight ranks={ranks} count={family.rows.length - 1} />
                   </div>
                 </div>
                 <EvolutionTable family={family} open={details} />
