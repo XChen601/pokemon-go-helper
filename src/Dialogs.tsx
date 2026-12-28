@@ -56,10 +56,12 @@ export function Editor({
   initial,
   submit,
   review,
+  submitText = 'Check IV ranks',
 }: {
   initial?: Entry
   submit: (e: Entry) => void
   review: boolean
+  submitText?: string
 }) {
   const [id, setId] = useState(initial?.id ?? '')
   const [query, setQuery] = useState(byId.get(id)?.name ?? '')
@@ -248,7 +250,7 @@ export function Editor({
         </p>
       ) : null}
       <button className="button primary wide" disabled={!selected} type="submit">
-        Check IV ranks
+        {submitText}
       </button>
     </form>
   )
@@ -335,6 +337,17 @@ export function Help() {
         English names work best. Check the form, CP and bars after scanning. Use the pencil to fix a nickname
         or a missed value.
       </p>
+      <h3>Scan a mirrored phone</h3>
+      <p>
+        On a desktop, choose Live scan and share your AirDroid Cast tab or mirror window. Show the full
+        portrait screen. Use Adjust crop to remove borders. Wait for each scan to finish before swiping to the
+        next Pokémon. Three matching readings with a valid CP save automatically. Review uncertain scans
+        before reloading.
+      </p>
+      <p>
+        Pause keeps the mirror shared. Stop sharing or leave Live scan to disconnect. Identical form, CP and
+        IV combinations count as one entry, even for separate catches.
+      </p>
       <h3>What does the rank mean?</h3>
       <p>
         For each of the 4,096 IV spreads we find the highest half-level under the CP limit, then multiply
@@ -353,7 +366,8 @@ export function Help() {
       </p>
       <h3>Where does my data go?</h3>
       <p>
-        Screenshots stay on your device. Saved entries in this browser contain only the species, CP and IVs.
+        RankDex checks screenshots and shared frames locally. Small previews for uncertain scans stay in
+        memory until resolved or reloaded. Saved entries in this browser contain only the species, CP and IVs.
         Illustrations can load from the PokeAPI sprites repository.
       </p>
       <p className="footnote">

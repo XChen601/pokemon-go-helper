@@ -9,6 +9,7 @@ import {
   LoaderCircle,
   LockKeyhole,
   PencilLine,
+  Radio,
   ScanLine,
   Search,
   Settings2,
@@ -16,7 +17,19 @@ import {
   Upload,
   X,
 } from 'lucide-react'
-import { byId, entryKey, example, format, normalize, type Entry, type MaxLevel, type Result } from './rank'
+import {
+  byId,
+  entryKey,
+  example,
+  format,
+  ivPercent,
+  normalize,
+  type Entry,
+  type MaxLevel,
+  type Result,
+} from './rank'
+import { LiveScan } from './LiveScan'
+import type { ScanRecord } from './live'
 import { bestByLeague, compareFamily } from './evolutions'
 import { EvolutionTable } from './EvolutionTable'
 import { Insight, LeagueCard, Profile } from './Results'
@@ -24,8 +37,9 @@ import { Portrait } from './Artwork'
 import { Details, Dialog, Editor, Help, Settings } from './Dialogs'
 import { analyzeFile } from './ocr'
 import './style.css'
+import './live.css'
 
-type View = 'checker' | 'collection'
+type View = 'checker' | 'collection' | 'live'
 type Modal =
   'settings' | 'help' | 'edit' | 'manual' | 'review' | 'failure' | { form: Entry; result: Result } | null
 type Toast = { message: string; undo?: () => void }
@@ -131,7 +145,7 @@ function Collection({
               <h3>{pokemon.name}</h3>
               <span>
                 {entry.cp ? 'CP ' + format(entry.cp) + ' · ' : ''}
-                {entry.ivs.join(' / ')}
+                {entry.ivs.join(' / ')} · {ivPercent(entry.ivs)}
               </span>
               {family.rows.length > 1 && (
                 <span className="paths">
@@ -163,6 +177,7 @@ function Collection({
 
 function App() {
   const [page, setPage] = useState<View>('checker')
+  const [records, setRecords] = useState<ScanRecord[]>([])
   const [entry, setEntry] = useState<Entry>(example)
   const [collection, setCollection] = useState<Entry[]>(() => {
     const items = load<Entry[]>('rankdex.collection', [])
@@ -200,13 +215,20 @@ function App() {
   function persist(key: string, value: unknown) {
     try {
       localStorage.setItem('rankdex.' + key, JSON.stringify(value))
+      return true
     } catch {
-      notify({ message: 'Browser storage is unavailable. Changes will last until you reload.' })
+      notify({ message: 'Browser storage is unavailable. The change couldn’t be saved.' })
+      return false
     }
   }
   function updateCollection(items: Entry[]) {
+    if (!persist('collection', items)) return false
     setCollection(items)
-    persist('collection', items)
+    return true
+  }
+  function saveScan(item: Entry): ScanRecord['status'] {
+    if (collection.some((existing) => entryKey(existing) === entryKey(item))) return 'duplicate'
+    return updateCollection([item, ...collection]) ? 'saved' : 'review'
   }
   function remove(item: Entry) {
     const key = entryKey(item)
@@ -250,6 +272,7 @@ function App() {
     }
   }, [toast])
   useEffect(() => {
+    if (page === 'live') return
     const paste = (e: ClipboardEvent) => {
       const file = e.clipboardData?.files[0]
       if (file && file.type.startsWith('image/')) {
@@ -279,7 +302,7 @@ function App() {
       window.removeEventListener('dragover', over)
       window.removeEventListener('dragleave', leave)
     }
-  }, [scanning])
+  }, [scanning, page])
   const checking = page === 'checker'
   const details = (form: Entry, result: Result) => setDialog({ form, result })
 
@@ -296,7 +319,20 @@ function App() {
               <ScanLine />
               IV Checker
             </button>
-            <button aria-current={!checking ? 'page' : undefined} onClick={() => setPage('collection')}>
+            <button
+              aria-current={page === 'live' ? 'page' : undefined}
+              onClick={() => {
+                notify(undefined)
+                setPage('live')
+              }}
+            >
+              <Radio />
+              Live scan
+            </button>
+            <button
+              aria-current={page === 'collection' ? 'page' : undefined}
+              onClick={() => setPage('collection')}
+            >
               <Layers />
               Collection{collection.length > 0 && <span className="count">{collection.length}</span>}
             </button>
@@ -318,61 +354,78 @@ function App() {
         </div>
       </header>
       <main className="container">
-        <section className="intro">
-          <div>
-            <h1>{checking ? 'PvP IV Checker' : 'Collection'}</h1>
-            <p>
-              {checking
-                ? 'Compare your Pokémon and its evolutions in Great and Ultra League.'
-                : collection.length + ' saved Pokémon · Level ' + max + ' cap'}
-            </p>
-          </div>
-          <div className="actions">
-            <button className="button secondary" onClick={() => setDialog('manual')}>
-              <PencilLine />
-              Manual entry
-            </button>
-            <button className="button primary" onClick={() => upload.current?.click()}>
-              <Upload />
-              Upload screenshot
-            </button>
-          </div>
-        </section>
-        <input
-          hidden
-          type="file"
-          aria-label="Appraisal screenshot"
-          accept="image/*"
-          ref={upload}
-          onChange={(e) => {
-            void processFile(e.target.files?.[0])
-            e.target.value = ''
-          }}
-        />
-        {checking ? (
-          <>
-            <div className="dashboard">
-              <Profile entry={entry} saved={saved} edit={() => setDialog('edit')} save={save} />
-              <div className="leagues">
-                {results.map((result) => (
-                  <LeagueCard key={result.cap} result={result} open={() => details(entry, result)} />
-                ))}
-                <Insight results={results} entry={entry} count={family.rows.length - 1} />
-              </div>
-            </div>
-            <EvolutionTable family={family} open={details} />
-          </>
-        ) : (
-          <Collection
-            items={collection}
+        {page === 'live' ? (
+          <LiveScan
             max={max}
+            records={records}
+            setRecords={setRecords}
+            save={saveScan}
             open={show}
-            remove={remove}
-            add={() => setPage('checker')}
+            details={details}
+            blocked={!!dialog}
           />
+        ) : (
+          <>
+            <section className="intro">
+              <div>
+                <h1>{checking ? 'PvP IV Checker' : 'Collection'}</h1>
+                <p>
+                  {checking
+                    ? 'Compare your Pokémon and its evolutions in Great and Ultra League.'
+                    : collection.length + ' saved Pokémon · Level ' + max + ' cap'}
+                </p>
+              </div>
+              <div className="actions">
+                <button className="button secondary" onClick={() => setDialog('manual')}>
+                  <PencilLine />
+                  Manual entry
+                </button>
+                <button className="button primary" onClick={() => upload.current?.click()}>
+                  <Upload />
+                  Upload screenshot
+                </button>
+              </div>
+            </section>
+            <input
+              hidden
+              type="file"
+              aria-label="Appraisal screenshot"
+              accept="image/*"
+              ref={upload}
+              onChange={(e) => {
+                void processFile(e.target.files?.[0])
+                e.target.value = ''
+              }}
+            />
+            {checking ? (
+              <>
+                <div className="dashboard">
+                  <Profile entry={entry} saved={saved} edit={() => setDialog('edit')} save={save} />
+                  <div className="leagues">
+                    {results.map((result) => (
+                      <LeagueCard key={result.cap} result={result} open={() => details(entry, result)} />
+                    ))}
+                    <Insight results={results} entry={entry} count={family.rows.length - 1} />
+                  </div>
+                </div>
+                <EvolutionTable family={family} open={details} />
+              </>
+            ) : (
+              <Collection
+                items={collection}
+                max={max}
+                open={show}
+                remove={remove}
+                add={() => setPage('checker')}
+              />
+            )}
+          </>
         )}
         <footer>
-          <LockKeyhole size={14} /> Screenshots are processed locally on your device.
+          <LockKeyhole size={14} />{' '}
+          {page === 'live'
+            ? 'RankDex processes video locally without recording it.'
+            : 'Screenshots are processed locally on your device.'}
         </footer>
       </main>
       {dialog && (

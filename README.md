@@ -6,9 +6,19 @@ A browser app for checking a Pokémon GO appraisal, comparing possible evolution
 
 Use Node.js 22.12+ with npm. From this folder, run `npm ci` on a fresh checkout, then `npm run dev`. Open the localhost address that Vite prints. To build the static site, run `npm run build`. Use `npm run preview` to serve that build locally. Deploy the contents of `dist/` at the site root if you want to host it.
 
-## Check a Pokémon
+## Live scan and auto-save
 
-1. Open Appraise in Pokémon GO. Wait until the bars finish filling and capture a full portrait screenshot with the name, CP, Attack, Defense and HP visible.
+1. Open RankDex in desktop Chrome or Edge on localhost or HTTPS. Use the same browser profile and address each time to keep seeing your collection.
+2. Mirror the phone in a window. For iPhone and Windows, run an AirPlay receiver such as [AirServer](https://support.airserver.com/support/solutions/articles/43000535997-how-to-screen-mirror-your-ios-device-to-airserver) on your PC. On the same Wi-Fi network, open Control Center on the iPhone, choose **Screen Mirroring** and select the PC. For Android, [scrcpy](https://github.com/Genymobile/scrcpy) over USB supports a view-only window with `scrcpy --no-control --no-audio`.
+3. Choose **Live scan → Share tab or window** and select the phone mirror. If you use [AirDroid Cast Web](https://webcast.airdroid.com/), open RankDex and AirDroid in the same desktop browser and select the AirDroid tab in the sharing picker. Approve sharing each session. RankDex requests video only. Keep the mirror open, in portrait orientation and large enough to read the name and CP. If automatic cropping misses, choose **Adjust crop** and drag around the phone display.
+4. In Pokémon GO, choose **Appraise**. Wait for **Scan complete** before swiping to the next Pokémon on your phone. The first scan can take longer while the local text reader loads. RankDex saves after three matching readings over at least half a second, with a recognized form and a CP possible for those IVs. The result shows overall IV percentage and the best eligible IV rank for each league across the current form and its evolutions. Only the scanned Pokémon is added.
+5. **Pause** suspends scanning while the window stays shared. **Stop sharing** or leave Live scan to disconnect. Review uncertain readings from **Scan history** before reloading the page. Select a saved entry for its full evolution comparison.
+
+Two catches with identical form, CP and IVs count as one. A powered-up Pokémon with a different CP can appear as a new entry. The duplicate counter counts distinct repeated combinations. Check occasional results against the phone, especially if using nicknames. RankDex processes frames locally and keeps small previews for pending reviews in memory until resolved or reloaded. It saves only the species/form, CP and IVs to the collection. No game login or game controls are involved.
+
+## Check a single Pokémon
+
+1. Open Appraise in Pokémon GO. Wait until the bars finish filling and capture a full portrait screenshot with the name, CP, Attack, Defense and HP visible. A screenshot of the entire AirDroid Cast tab works too.
 2. Choose **Upload screenshot**, drop the image on the app, or paste it. English text and standard Pokémon names work best. The initial example uses the supplied Alolan Marowak values. The original screenshot is not included in this project.
 3. Check the form and stats. Use the pencil to correct them, or choose **Manual entry** to start from scratch. CP is optional for ranking. Enter a matching CP to estimate the level and immediate evolution CP.
 4. Select **Details** on either league to compare the spread with a top spread. The settings icon changes the level cap across the app. The default is 50. Level 40 excludes XL power-ups and level 51 models Best Buddy.
@@ -17,6 +27,7 @@ Use Node.js 22.12+ with npm. From this folder, run `npm ci` on a fresh checkout,
 
 ## Reading the results
 
+- **Overall IV** is the sum of Attack, Defense and HP IVs divided by 45, expressed as a percentage. For example, 13/15/15 gives 95.6%.
 - **IV rank** compares all 4,096 spreads for one form at their highest half-level at or below 1,500 or 2,500 CP. Stat product is effective Attack × effective Defense × integer HP. The best product is #1. Ties share competition rank. The displayed product percentage compares the selected spread with the best product. Percentile scales the rank from 0 at #4,096 to 100 at #1.
 - **Target CP** assumes power-ups to the calculated level. The CP directly under each evolution name is its estimated CP immediately after evolving, at the original level and with the original IVs. Multiple matching half-levels produce a range. Known over-limit evolutions are excluded from the collection’s best-rank comparison. Without a matching current CP, all evolutions are considered theoretical.
 - **PvPoke** is a separate, dated overall ranking of standard forms in the open leagues, independent of the Pokémon’s own IVs. A high IV rank can still belong to a weak species. Shadow bonuses don’t change the ordering of IV spreads, but Shadow forms can perform differently. The app uses standard-form overall ranks. An unranked species has no matching entry in that snapshot.
@@ -25,7 +36,7 @@ Use Node.js 22.12+ with npm. From this folder, run `npm ci` on a fresh checkout,
 
 ## Verification and data updates
 
-- `npm test` runs the ranking, scanner, regional-form, progression, projection and eligibility tests.
+- `npm test` covers ranking, image recognition, live scan stability, cropping, review decisions, repeat detection and evolution eligibility.
 - `npm run scan -- "path/to/appraisal.png"` runs the scanner against a local image and prints both league results.
 - `npm run data` updates the cached species, multipliers, evolution paths, artwork mappings and overall ranking snapshot. This step needs internet access. Run tests and rebuild after refreshing. It is not necessary to refresh data at startup.
 

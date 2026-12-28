@@ -56,6 +56,6 @@ export function bestByLeague({ rows }: Family, includeEvolutions: boolean) {
       (best, row) => (row.results[index].rank < best.results[index].rank ? row : best),
       eligible[0] ?? rows[0],
     )
-    return { pokemon: winner.pokemon, result: winner.results[index] }
+    return { pokemon: winner.pokemon, form: winner.form, result: winner.results[index] }
   })
 }

@@ -9,7 +9,7 @@ import {
   Sword,
   TriangleAlert,
 } from 'lucide-react'
-import { byId, format, leagueNames, type Entry, type Result } from './rank'
+import { byId, format, ivPercent, leagueNames, type Entry, type Result } from './rank'
 import { LeagueBadge, Portrait, TypeChip } from './Artwork'
 
 export const stats = [
@@ -47,6 +47,9 @@ export function Profile({ entry, saved, edit, save }: ProfileProps) {
               CP <strong>{format(entry.cp)}</strong>
             </span>
           )}
+          <span className="cp">
+            IV <strong>{ivPercent(entry.ivs)}</strong>
+          </span>
         </div>
         <div className="stats">
           {stats.map(({ label, Icon, color }, i) => (

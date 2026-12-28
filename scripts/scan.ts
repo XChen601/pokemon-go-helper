@@ -2,6 +2,7 @@ import { createWorker, PSM } from 'tesseract.js'
 import sharp from 'sharp'
 import { scan, scanWidth, type Recognize } from '../src/scan'
 import { rankIVs, leagues } from '../src/rank'
+import { detectPhone } from '../src/live'
 
 const worker = await createWorker('eng', 1, {
   langPath: 'node_modules/@tesseract.js-data/eng/4.0.0_best_int',
@@ -22,8 +23,24 @@ const recognize: Recognize = async (mask, digits) => {
 
 try {
   for (const path of process.argv.slice(2)) {
-    const { data, info } = await sharp(path)
-      .rotate()
+    const image = sharp(path).rotate()
+    const sample = await image
+      .clone()
+      .resize({ width: 1440, height: 960, fit: 'inside', withoutEnlargement: true })
+      .ensureAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true })
+    const area = detectPhone({ ...sample.info, data: sample.data })
+    const { width, height } = (await image.metadata()).autoOrient
+    const left = Math.round(area.x * width),
+      top = Math.round(area.y * height)
+    const { data, info } = await image
+      .extract({
+        left,
+        top,
+        width: Math.min(width - left, Math.round(area.width * width)),
+        height: Math.min(height - top, Math.round(area.height * height)),
+      })
       .resize(scanWidth)
       .ensureAlpha()
       .raw()

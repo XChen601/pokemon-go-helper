@@ -15,7 +15,9 @@ function color(r: number, g: number, b: number) {
     (r > 192 && g > 80 && g < 163 && r - g > 53 && Math.abs(b - g) < 40)
   )
     return 2
-  if (r >= 203 && r <= 239 && Math.abs(r - g) <= 9 && b - r >= -6 && b - r < 16) return 1
+  // A cast can expand the video's luminance range. The empty track in
+  // AirDroid is around (247,245,246), only a few shades below white.
+  if (r >= 203 && r <= 249 && Math.abs(r - g) <= 9 && b - r >= -6 && b - r < 16) return 1
   return 0
 }
 
@@ -31,18 +33,21 @@ export function readBars({ data, width: w, height: h }: Pixels): IVs | undefined
       const i = 4 * (y * w + x)
       const kind = color(data[i], data[i + 1], data[i + 2])
       if (kind > 0) {
-        if (start < 0) start = x
-        else if (x > end + 1) gaps++
+        // Ignore compression speckles before the first colored segment.
+        if (start < 0 || (kind === 2 && !fill && x > end + 1)) {
+          start = x
+          count = gaps = 0
+        } else if (x > end + 1) gaps++
         if (kind === 2) fill = x - start + 1
         end = x
         count++
-      } else if (start >= 0 && x - end > 0.016 * w) {
+      } else if (start >= 0 && x - end > (fill && end === start + fill - 1 ? 0.025 : 0.016) * w) {
         const length = end - start + 1
         if (
           start < 0.24 * w &&
           length > 0.24 * w &&
           length < 0.51 * w &&
-          count > 0.88 * length &&
+          count > 0.85 * length &&
           gaps >= 2
         ) {
           const prev = bands.at(-1)
@@ -125,24 +130,24 @@ function findName(img: Pixels) {
   return { image: mask(img, 0.09, 0.91, mid - 0.05 * w, mid + 0.052 * w, teal), mid }
 }
 
-function findCP(img: Pixels) {
+function findCP(img: Pixels, ink: Test = white) {
   const w = img.width
   // CP is printed in smaller letters. Find the taller digits on their own.
-  const line = band(img, 0.4, 0.65, 0.012 * w, 0.225 * w, white, 0.003, 0.154)
+  const line = band(img, 0.4, 0.65, 0.012 * w, 0.225 * w, ink, 0.003, 0.154)
   if (!line) return
   let left = 0.4
   for (let x = Math.round(0.36 * w); x < 0.56 * w; x++) {
     let pixels = 0
     for (let y = line.start; y < line.start + 0.017 * w; y++) {
       const i = (y * w + x) * 4
-      if (white(img.data[i], img.data[i + 1], img.data[i + 2])) pixels++
+      if (ink(img.data[i], img.data[i + 1], img.data[i + 2])) pixels++
     }
     if (pixels > 2) {
       left = x / w - 0.012
       break
     }
   }
-  return mask(img, left, 0.655, line.start - 0.014 * w, line.start + 0.076 * w, white)
+  return mask(img, left, 0.655, line.start - 0.014 * w, line.start + 0.076 * w, ink)
 }
 
 // Use visible type medallions as a hint for regional variants with the same name.
@@ -188,8 +193,7 @@ function speciesName(p: Species) {
   return normalize(p.name.replace(/^(Alolan|Galarian|Hisuian|Paldean) /, '').split(' (')[0])
 }
 
-export async function scan(img: Pixels, recognize: Recognize) {
-  const ivs = readBars(img)
+export async function scan(img: Pixels, recognize: Recognize, ivs = readBars(img)) {
   if (!ivs)
     throw new Error(
       'Couldn’t find all three IV bars. Use the full Pokémon GO appraisal screen, with Attack, Defense and HP visible.',
@@ -211,7 +215,17 @@ export async function scan(img: Pixels, recognize: Recognize) {
       const value = Number((await recognize(digits, true)).replace(/\D/g, ''))
       if (value >= 10 && value < 10000) cp = value
     }
-    const matching = cp ? candidates.filter((p) => currentLevel(p, { ivs, cp }) !== undefined) : []
+    let matching = cp ? candidates.filter((p) => currentLevel(p, { ivs, cp }) !== undefined) : []
+    // Compressed video can lose the thin strokes of white CP digits. Only
+    // accept a second reading if it agrees with a possible species level.
+    if (candidates.length && !matching.length) {
+      const softer = findCP(img, (r, g, b) => r > 200 && g > 200 && b > 200)
+      if (softer) {
+        const retry = Number((await recognize(softer, true)).replace(/\D/g, ''))
+        matching = candidates.filter((p) => currentLevel(p, { ivs, cp: retry }) !== undefined)
+        if (matching.length) cp = retry
+      }
+    }
     const forms = (matching.length ? matching : candidates)
       .map((p) => ({ p, score: name ? matchType(img, name.mid, p) : 0 }))
       .sort((a, b) => b.score - a.score)
