@@ -340,13 +340,16 @@ export function Help() {
       <h3>Scan a mirrored phone</h3>
       <p>
         On a desktop, choose Live scan and share your AirDroid Cast tab or mirror window. Show the full
-        portrait screen. Use Adjust crop to remove borders. Wait for each scan to finish before swiping to the
-        next Pokémon. Three matching readings with a valid CP save automatically. Review uncertain scans
-        before reloading.
+        portrait screen. Use Adjust crop to remove borders. Swipe when you see <b>Captured</b>. RankDex looks
+        for three stable samples and reads the captured image in the background. A recognized form with a
+        matching CP saves automatically. If the queue fills, hold the current appraisal until Captured
+        appears.
       </p>
       <p>
-        Pause keeps the mirror shared. Stop sharing or leave Live scan to disconnect. Identical form, CP and
-        IV combinations count as one entry, even for separate catches.
+        Pause keeps the mirror shared. Stop sharing or leave Live scan to disconnect. Pending scans keep
+        processing either way. Before reloading or closing RankDex, wait for Processing to reach zero and
+        review uncertain scans. Identical form, CP and IV combinations count as one entry, even for separate
+        catches.
       </p>
       <h3>What does the rank mean?</h3>
       <p>

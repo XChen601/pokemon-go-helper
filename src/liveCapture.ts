@@ -1,10 +1,14 @@
-import { fullFrame, isPortrait, StableReadings, type Crop, type Reading } from './live'
-import { readBars, scanWidth } from './scan'
-import { analyzePixels, phoneSnapshot } from './ocr'
+import { fullFrame, isPortrait, CaptureGate, type Crop } from './live'
+import { measureBars, readBars, scanWidth, textMasks } from './scan'
+import { phoneSnapshot, warmOCR } from './ocr'
+import type { IVs } from './rank'
+
+const captureFPS = 30
+const detectionWidth = scanWidth / 2
 
 export function captureWindow() {
   const options = {
-    video: { frameRate: { ideal: 8, max: 12 } },
+    video: { frameRate: { ideal: captureFPS, max: captureFPS } },
     audio: false,
     selfBrowserSurface: 'exclude',
     monitorTypeSurfaces: 'exclude',
@@ -37,7 +41,7 @@ function sizeCanvas(canvas: HTMLCanvasElement, width: number, height: number) {
 
 // Keep only a small in-memory reference for entries that need correction.
 // Skip the phone status bar and bottom dialogue on ordinary screenshots.
-export function reviewImage(preview: HTMLCanvasElement) {
+function reviewImage(preview: HTMLCanvasElement) {
   const small = document.createElement('canvas')
   small.width = 225
   small.height = Math.round((preview.height * 0.8 * small.width) / preview.width)
@@ -57,96 +61,129 @@ export function reviewImage(preview: HTMLCanvasElement) {
   return small.toDataURL('image/jpeg', 0.8)
 }
 
-export type ScanState = 'waiting' | 'checking' | 'crop' | 'ready' | 'muted'
+export type ScanState = 'waiting' | 'checking' | 'ready' | 'crop' | 'captured' | 'muted' | 'full'
+export type Capture = { frame: ImageData; ivs: IVs; preview: string }
 
 type Options = {
   video: HTMLVideoElement
   preview: HTMLCanvasElement
   crop: Crop | null
   state: (state: ScanState) => void
-  match: (read: Reading) => void
+  full?: () => boolean
+  enqueue: (capture: Capture) => boolean
   error: (message: string) => void
 }
 
-// Serial sampling keeps the worker queue bounded. Discard the result of a
-// pending recognition if the user paused, stopped, switched pages or recropped.
-export function watchAppraisals({ video, preview, crop, state, match, error }: Options) {
+// Count delivered video frames, so a slow mirror can't pass confirmation
+// just because a timer sampled the same frame several times.
+export function watchVideoFrames(video: HTMLVideoElement, sample: (time: number) => void) {
+  if (typeof video.requestVideoFrameCallback === 'function') {
+    let handle = video.requestVideoFrameCallback(next)
+    function next(_now: number, metadata: VideoFrameCallbackMetadata) {
+      handle = video.requestVideoFrameCallback(next)
+      sample(metadata.mediaTime * 1000)
+    }
+    return () => video.cancelVideoFrameCallback(handle)
+  }
+
+  let previous = -1
+  const timer = window.setInterval(() => {
+    const frame = video.getVideoPlaybackQuality?.().totalVideoFrames || video.currentTime
+    if (frame === previous) return
+    previous = frame
+    sample(video.currentTime * 1000)
+  }, 1000 / captureFPS)
+  return () => window.clearInterval(timer)
+}
+
+export function watchAppraisals({ video, preview, crop, state, full, enqueue, error }: Options) {
   const probe = document.createElement('canvas')
   const ctx = preview.getContext('2d', { willReadFrequently: true })!
-  const stable = new StableReadings()
-  let stopped = false,
-    timer = 0
+  const snapshot = document.createElement('canvas')
+  const snapshotCtx = snapshot.getContext('2d', { willReadFrequently: true })!
+  const gate = new CaptureGate(enqueue)
+  let idle: ReturnType<typeof setTimeout> | undefined
+  const track = (video.srcObject as MediaStream | null)?.getVideoTracks()[0]
   let resolution = '',
     area = fullFrame,
     sampleAgainAt = 0
 
-  async function tick() {
-    if (stopped) return
+  function finish() {
+    clearTimeout(idle)
+    idle = undefined
+    return gate.finish()
+  }
+
+  function muted() {
+    state(finish() === 'full' ? 'full' : 'muted')
+  }
+
+  function tick(now: number) {
     try {
       const w = video.videoWidth,
         h = video.videoHeight
-      const stream = video.srcObject as MediaStream | null
-      const track = stream?.getVideoTracks()[0]
       if (!w || !h || video.readyState < 2 || !track || track.muted || track.readyState === 'ended') {
-        stable.observe(null, performance.now())
-        state('muted')
+        muted()
         return
       }
-      const now = performance.now()
       const shape = w + 'x' + h
+      if (resolution !== shape) finish()
       if (resolution !== shape || now >= sampleAgainAt) {
         area = crop ?? phoneSnapshot(video, probe)
-        sampleAgainAt = now + 1600
+        sampleAgainAt = now + 100
         resolution = shape
       }
       const portrait = isPortrait(area, w / h)
       const frameArea = portrait ? area : fullFrame
-      const width = portrait ? scanWidth : Math.max(1, Math.round(Math.min(w, 1080, (1440 * w) / h)))
-      const height = Math.max(1, Math.round((width * frameArea.height * h) / (frameArea.width * w)))
-      sizeCanvas(preview, width, height)
-      ctx.drawImage(
-        video,
-        frameArea.x * w,
-        frameArea.y * h,
-        frameArea.width * w,
-        frameArea.height * h,
-        0,
-        0,
-        width,
-        height,
-      )
+      const sourceWidth = frameArea.width * w
+      const sourceHeight = frameArea.height * h
+      function draw(context: CanvasRenderingContext2D, width: number) {
+        const height = Math.max(1, Math.round((width * sourceHeight) / sourceWidth))
+        sizeCanvas(context.canvas, width, height)
+        context.drawImage(video, frameArea.x * w, frameArea.y * h, sourceWidth, sourceHeight, 0, 0, width, height)
+      }
+      draw(ctx, portrait ? detectionWidth : Math.max(1, Math.round(Math.min(w, 1080, (1440 * w) / h))))
       if (!portrait) {
-        stable.observe(null, now)
-        state('crop')
+        state(finish() === 'full' ? 'full' : 'crop')
         return
       }
-      const frame = ctx.getImageData(0, 0, width, height)
-      const ivs = readBars(frame)
-      if (!ivs) {
-        stable.observe(null, now)
-        state('waiting')
+      const frame = ctx.getImageData(0, 0, preview.width, preview.height)
+      const bars = measureBars(frame)
+      if (!bars) {
+        state(finish() === 'full' ? 'full' : 'waiting')
         return
       }
-      const read = await analyzePixels(frame, ivs)
-      if (stopped || track.muted || track.readyState !== 'live') return
-      // Keep a good crop locked while swiping, even through neutral-colored backgrounds.
-      if (read.cp) sampleAgainAt = performance.now() + 1600
-      const result = stable.observe(read, performance.now())
-      if (result === 'ready') match(read)
-      state(result === 'held' ? 'ready' : result)
+      if (full?.()) {
+        state('full')
+        return
+      }
+      const signature = { ...bars, ...textMasks(frame) }
+      if (signature.cp) sampleAgainAt = now + 400
+      const status = gate.observe(signature, now, () => {
+        // Read the same video frame at OCR resolution only after it settles.
+        // Never upscale the small detection canvas or queue its moving pixels.
+        draw(snapshotCtx, scanWidth)
+        const pixels = snapshotCtx.getImageData(0, 0, snapshot.width, snapshot.height)
+        const confirmed = readBars(pixels)
+        if (!confirmed || confirmed.some((v, i) => v !== bars.ivs[i])) return
+        return { frame: pixels, ivs: confirmed, preview: reviewImage(snapshot) }
+      })
+      clearTimeout(idle)
+      idle = status === 'ready' ? setTimeout(() => state(gate.commit()), 120) : undefined
+      state(full?.() && status !== 'captured' ? 'full' : status)
     } catch (e) {
-      if (!stopped) {
-        stopped = true
-        error(e instanceof Error ? e.message : 'Capture failed. Try sharing the window again.')
-      }
-    } finally {
-      if (!stopped) timer = window.setTimeout(tick, 270)
+      stop()
+      error(e instanceof Error ? e.message : 'Capture failed. Try sharing the window again.')
     }
   }
 
-  void tick()
-  return () => {
-    stopped = true
-    window.clearTimeout(timer)
+  warmOCR()
+  track?.addEventListener('mute', muted)
+  const cancel = watchVideoFrames(video, tick)
+  function stop() {
+    cancel()
+    track?.removeEventListener('mute', muted)
+    finish()
   }
+  return stop
 }

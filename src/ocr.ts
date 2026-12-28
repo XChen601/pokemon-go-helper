@@ -4,8 +4,8 @@ import type { Worker } from 'tesseract.js'
 import { detectPhone, isPortrait } from './live'
 
 let worker: Promise<Worker> | undefined
-const recognize: Recognize = async ({ width, height, data }, digits) => {
-  const { createWorker, PSM } = await import('tesseract.js')
+async function getWorker() {
+  const { createWorker } = await import('tesseract.js')
   const dir = new URL('/ocr', location.href).href
   worker ??= createWorker('eng', 1, {
     langPath: dir,
@@ -17,16 +17,24 @@ const recognize: Recognize = async ({ width, height, data }, digits) => {
     worker = undefined
     throw e
   })
-  const engine = await worker
+  return worker
+}
+
+export function warmOCR() {
+  // Retry on demand if the local assets weren't ready at connection time.
+  void getWorker().catch(() => {})
+}
+
+const recognize: Recognize = async ({ width, height, data }, digits) => {
+  const { PSM } = await import('tesseract.js')
+  const engine = await getWorker()
   const canvas = document.createElement('canvas')
   canvas.width = width
   canvas.height = height
   const context = canvas.getContext('2d')!
   const image = context.createImageData(width, height)
-  for (let k = 0; k < data.length; k++) {
-    image.data.fill(data[k], 4 * k, 4 * k + 3)
-    image.data[4 * k + 3] = 255
-  }
+  const rgba = new Uint32Array(image.data.buffer)
+  for (let k = 0; k < data.length; k++) rgba[k] = data[k] ? 0xffffffff : 0xff000000
   context.putImageData(image, 0, 0)
   await engine.setParameters({
     tessedit_pageseg_mode: height > 120 ? PSM.SINGLE_BLOCK : PSM.SINGLE_LINE,

@@ -6,6 +6,37 @@ export const branches: Record<string, Branch[]> = snapshot.evolutions
 export const snapshotDate = snapshot.date
 export const overallCounts = snapshot.counts
 
+function buildFamilyIds() {
+  const neighbors = new Map<string, string[]>()
+  for (const [parent, children] of Object.entries(branches)) {
+    for (const { id: child } of children) {
+      if (!neighbors.has(parent)) neighbors.set(parent, [])
+      if (!neighbors.has(child)) neighbors.set(child, [])
+      neighbors.get(parent)!.push(child)
+      neighbors.get(child)!.push(parent)
+    }
+  }
+
+  // Follow links in both directions so branches share a family even without a saved ancestor.
+  const ids = new Map<string, string>()
+  for (const start of neighbors.keys()) {
+    if (ids.has(start)) continue
+    const family = [start]
+    ids.set(start, start)
+    for (const id of family) {
+      for (const next of neighbors.get(id)!) {
+        if (ids.has(next)) continue
+        ids.set(next, start)
+        family.push(next)
+      }
+    }
+  }
+  return ids
+}
+
+const familyIds = buildFamilyIds()
+export const evolutionFamilyId = (id: string) => familyIds.get(id) ?? id
+
 // Walk forward only. Regional forms are separate graph nodes, not interchangeable dex numbers.
 export function evolutionPaths(entry: Entry) {
   const paths: (Branch & { via?: string })[] = [{ id: entry.id }]

@@ -6,45 +6,199 @@ import {
   fullFrame,
   isPortrait,
   reviewReason,
-  StableReadings,
+  CaptureGate,
+  type FrameSignature,
   upsertRecord,
   type Reading,
   type ScanRecord,
 } from '../src/live'
-import { captureError, stopCapture } from '../src/liveCapture'
+import { captureError, stopCapture, watchVideoFrames } from '../src/liveCapture'
+import { CaptureQueue, maxPending } from '../src/liveQueue'
 
 const marowak: Reading = { ...example, review: false }
 
-test('live readings require consecutive agreement over time and fire once while held', () => {
-  const guard = new StableReadings()
-  for (const t of [0, 120, 240, 400]) assert.equal(guard.observe(marowak, t), 'checking')
-  assert.equal(guard.observe(marowak, 520), 'ready')
-  assert.equal(guard.observe(marowak, 1000), 'held')
-  assert.equal(guard.observe(marowak, 1500), 'held')
+const mask = (points: number) => ({ width: 40, height: 2, data: new Uint8ClampedArray(80).fill(255, points) })
+const frame: FrameSignature = { ivs: marowak.ivs, name: mask(25), cp: mask(20) }
+
+test('three stable samples buffer once even with small text noise and a long hold', () => {
+  let count = 0
+  const guard = new CaptureGate<boolean>(() => {
+    count++
+    return true
+  })
+  for (const time of [0, 33]) assert.equal(guard.observe(frame, time, () => true), 'checking')
+  assert.equal(guard.observe({ ...frame, cp: mask(21) }, 67, () => true), 'ready')
+  for (let time = 100; time < 2000; time += 33) {
+    assert.equal(guard.observe(frame, time, () => true), 'captured')
+  }
+  guard.finish()
+  assert.equal(count, 1)
 })
 
-test('swipes, missing bars, a muted stream and changed confidence restart confirmation', () => {
-  const guard = new StableReadings()
-  const transitions: (Reading | null)[] = [
-    marowak,
-    { ...marowak, ivs: [12, 15, 15] },
-    { ...marowak, cp: 775 },
-    { ...marowak, id: 'marowak' },
-    { ...marowak, review: true },
-    null,
+test('a burst under 60 ms or bars still filling within one rounded IV cannot pass', () => {
+  const gate = new CaptureGate<boolean>(() => true)
+  const sample = (time: number, fill: number) =>
+    gate.observe({ ...frame, fills: [fill, 15, 15] }, time, () => true)
+  for (const t of [0, 30, 59]) assert.equal(sample(t, 12.6), 'checking')
+  assert.equal(sample(67, 12.9), 'checking')
+  assert.equal(sample(100, 13), 'checking')
+  assert.equal(sample(133, 13), 'ready')
+  assert.equal(gate.finish(), 'captured')
+})
+
+test('fast swipes preserve the sharpest verified image and finish the last appraisal once', () => {
+  const jobs: string[] = []
+  const gate = new CaptureGate<string>((job) => {
+    jobs.push(job)
+    return true
+  })
+  const a = { ...frame, fills: [13, 15, 15] }
+  const b = { ...a, cp: mask(28) }
+  const c = { ...a, name: mask(39) }
+  gate.observe(a, 0, () => 'first')
+  gate.observe({ ...a, contrast: 120 }, 33, () => 'sharp')
+  gate.observe({ ...a, contrast: 50 }, 66, () => 'blurry')
+  assert.deepEqual(jobs, [])
+  gate.observe(b, 99, () => 'swiping')
+  assert.deepEqual(jobs, ['sharp'])
+  gate.observe(b, 132, () => 'second')
+  gate.observe(c, 165, () => 'another swipe')
+  assert.deepEqual(jobs, ['sharp', 'second'])
+  gate.observe(c, 198, () => 'faint')
+  gate.observe({ ...c, contrast: 145 }, 231, () => 'clear')
+  assert.equal(gate.finish(), 'captured')
+  gate.finish()
+  assert.deepEqual(jobs, ['sharp', 'second', 'clear'])
+})
+
+test('brief partial fills, mixed transitions and single frames are discarded', () => {
+  const jobs: string[] = []
+  const gate = new CaptureGate<string>((job) => {
+    jobs.push(job)
+    return true
+  })
+  const stable = { ...frame, fills: [13, 15, 15] }
+  const rising: FrameSignature = { ...frame, ivs: [8, 9, 10], fills: [8, 9, 10] }
+  for (const t of [0, 33, 66]) gate.observe(rising, t, () => 'partial')
+  for (const t of [99, 132]) gate.observe(stable, t, () => 'settled')
+  gate.observe({ ...stable, name: mask(39) }, 165, () => 'mixed')
+  for (const t of [198, 231]) gate.observe({ ...stable, cp: undefined }, t, () => 'missing CP')
+  gate.finish()
+  for (const t of [264, 297]) gate.observe({ ...stable, fills: [13.4, 15, 15] }, t, () => 'between ticks')
+  gate.finish()
+  assert.deepEqual(jobs, ['settled'])
+})
+
+test('timer fallback skips repeated video frames and cancels on stop', (t) => {
+  let tick!: () => void
+  let cleared = false
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    value: {
+      setInterval(fn: () => void, ms: number) {
+        tick = fn
+        assert.equal(ms, 1000 / 30)
+        return 42
+      },
+      clearInterval(id: number) {
+        cleared = id === 42
+      },
+    },
+  })
+  t.after(() => Reflect.deleteProperty(globalThis, 'window'))
+  let totalVideoFrames = 1
+  const video = { currentTime: 0, getVideoPlaybackQuality: () => ({ totalVideoFrames }) }
+  const samples: number[] = []
+  const stop = watchVideoFrames(video as HTMLVideoElement, (time) => samples.push(time))
+  tick()
+  video.currentTime = 0.033
+  tick()
+  totalVideoFrames++
+  video.currentTime = 0.067
+  tick()
+  assert.deepEqual(samples, [0, 67])
+  stop()
+  assert.ok(cleared)
+})
+
+test('a changed name, digit, IV, gap or disappearing bars restarts confirmation', () => {
+  const guard = new CaptureGate<boolean>(() => true)
+  const accept = () => true
+  const frames: FrameSignature[] = [
+    frame,
+    { ...frame, cp: mask(27) },
+    { ...frame, name: mask(38) },
+    { ...frame, ivs: [12, 15, 15] },
   ]
   let t = 0
-  for (const next of transitions) {
-    assert.equal(guard.observe(marowak, (t += 2000)), 'checking')
-    assert.equal(guard.observe(marowak, (t += 300)), 'checking')
-    assert.equal(
-      guard.observe(next, (t += 300)),
-      next === null ? 'waiting' : next === marowak ? 'ready' : 'checking',
-    )
-    if (next !== marowak) assert.equal(guard.observe(marowak, (t += 300)), 'checking')
+  for (const next of frames) {
+    assert.equal(guard.observe(next, (t += 80), accept), 'checking')
+    assert.equal(guard.observe(next, (t += 80), accept), 'checking')
+    assert.equal(guard.observe(next, (t += 80), accept), 'captured')
   }
-  assert.equal(guard.observe(marowak, (t += 300)), 'checking')
-  assert.equal(guard.observe(marowak, (t += 300)), 'ready')
+  assert.equal(guard.observe(frame, (t += 80), accept), 'checking')
+  assert.equal(guard.observe(frame, (t += 80), accept), 'checking')
+  guard.finish()
+  assert.equal(guard.observe(frame, (t += 80), accept), 'checking')
+  assert.equal(guard.observe(frame, (t += 80), accept), 'checking')
+  assert.equal(guard.observe(frame, (t += 850), accept), 'checking')
+})
+
+test('the same IV spread can belong to two different CPs, and a full queue retries', () => {
+  const next = { ...frame, cp: mask(28) }
+  const jobs: FrameSignature[] = []
+  let full = false
+  const guard = new CaptureGate<FrameSignature>((f) => {
+    if (full) return false
+    jobs.push(f)
+    return true
+  })
+  for (const t of [0, 80, 160]) guard.observe(frame, t, () => frame)
+  for (const t of [240, 320]) guard.observe(next, t, () => next)
+  full = true
+  assert.equal(guard.observe(next, 400, () => next), 'full')
+  full = false
+  assert.equal(guard.observe(next, 480, () => next), 'captured')
+  assert.deepEqual(jobs, [frame, next])
+})
+
+test('slow recognition preserves order, review frames, capacity and recovery after failure', async () => {
+  const results: string[] = []
+  const counts: number[] = []
+  let release!: () => void
+  const slow = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  let drained!: () => void
+  const done = new Promise<void>((resolve) => {
+    drained = resolve
+  })
+  const queue = new CaptureQueue(
+    async (image, ivs) => {
+      await slow
+      if (image.width === 2) throw new Error('OCR timeout')
+      return { ...marowak, cp: image.width, ivs }
+    },
+    (count) => {
+      counts.push(count)
+      if (!count) drained()
+    },
+  )
+  const enqueue = (i: number) =>
+    queue.enqueue(
+      { frame: { width: i } as ImageData, ivs: [i, 15, 15], preview: 'image' + i },
+      (reading, preview) =>
+        results.push([reading.review ? 'review' : reading.cp, reading.ivs[0], preview].join('/')),
+    )
+  for (let i = 1; i <= maxPending; i++) assert.ok(enqueue(i))
+  assert.equal(enqueue(maxPending + 1), false)
+  assert.equal(results.length, 0)
+  assert.equal(counts.at(-1), maxPending)
+  release()
+  await done
+  assert.equal(results.length, maxPending)
+  assert.deepEqual(results.slice(0, 3), ['1/1/image1', 'review/2/image2', '3/3/image3'])
+  assert.equal(counts.at(-1), 0)
 })
 
 test('only unambiguous forms with a possible current CP can auto-save', () => {

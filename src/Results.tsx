@@ -9,7 +9,7 @@ import {
   Sword,
   TriangleAlert,
 } from 'lucide-react'
-import { byId, format, ivPercent, leagueNames, type Entry, type Result } from './rank'
+import { byId, format, formatPercentile, ivPercent, leagueNames, type Entry, type Result } from './rank'
 import { LeagueBadge, Portrait, TypeChip } from './Artwork'
 
 export const stats = [
@@ -104,7 +104,7 @@ function Gauge({ result }: { result: Result }) {
           transform="rotate(-90 60 60)"
         />
       </svg>
-      <b>{p > 99.9 && p < 100 ? '>99.9' : Number(p.toFixed(1))}%</b>
+      <b>{formatPercentile(p)}</b>
       <span>Percentile</span>
     </div>
   )

@@ -38,11 +38,12 @@ import {
 import { bestByLeague, compareFamily } from './evolutions'
 import { Dialog, Editor } from './Dialogs'
 import { LeagueBadge, Portrait } from './Artwork'
-import { reviewReason, upsertRecord, type Crop, type Reading, type ScanRecord } from './live'
+import { reviewReason, upsertRecord, type Crop, type ScanRecord } from './live'
+import type { CaptureQueue } from './liveQueue'
 import {
   captureError,
   captureWindow,
-  reviewImage,
+  type Capture,
   stopCapture,
   watchAppraisals,
   type ScanState,
@@ -55,8 +56,10 @@ const hints: Record<ScanState, string> = {
   muted: 'Waiting for the mirror. Keep the window open.',
   waiting: 'Show an appraisal with all three IV bars visible.',
   crop: 'Choose Adjust crop and frame the phone display.',
-  checking: 'Checking the name, CP and IV bars…',
-  ready: 'Scan complete. Swipe to the next Pokémon.',
+  checking: 'Checking appraisal…',
+  ready: 'Frame buffered · Keep swiping',
+  captured: 'Captured · Keep swiping',
+  full: 'Queue full. Hold this Pokémon a moment.',
 }
 
 function Status({ item }: { item: ScanRecord }) {
@@ -94,8 +97,8 @@ function ScanGuide() {
         <li>
           <h3>Swipe through appraisals</h3>
           <p>
-            Open Appraise in Pokémon GO. Wait for a result before each swipe. Keep the name, CP and IV bars in
-            view.
+            Open Appraise in Pokémon GO. Swipe as the bars settle. RankDex picks a clear frame and saves
+            verified scans in the background.
           </p>
         </li>
       </ol>
@@ -132,6 +135,10 @@ type Props = {
   max: MaxLevel
   records: ScanRecord[]
   setRecords: Dispatch<SetStateAction<ScanRecord[]>>
+  last?: ScanRecord
+  setLast: Dispatch<SetStateAction<ScanRecord | undefined>>
+  queue: CaptureQueue
+  processing: number
   save: (item: Entry) => ScanRecord['status']
   open: (item: Entry) => void
   details: (entry: Entry, result: Result) => void
@@ -202,7 +209,19 @@ function Latest({
   )
 }
 
-export function LiveScan({ max, records, setRecords, save, open, details, blocked }: Props) {
+export function LiveScan({
+  max,
+  records,
+  setRecords,
+  last,
+  setLast,
+  queue,
+  processing,
+  save,
+  open,
+  details,
+  blocked,
+}: Props) {
   const [stream, setStream] = useState<MediaStream | null>(null)
   const [picking, setPicking] = useState(false)
   const [paused, setPaused] = useState(false)
@@ -210,14 +229,13 @@ export function LiveScan({ max, records, setRecords, save, open, details, blocke
   const [crop, setCrop] = useState<Crop | null>(null)
   const [error, setError] = useState('')
   const [state, setState] = useState<ScanState>('muted')
-  const [last, setLast] = useState<ScanRecord>()
   const [review, setReview] = useState<ScanRecord>()
   const [onlyReview, setOnlyReview] = useState(false)
   const video = useRef<HTMLVideoElement>(null)
   const preview = useRef<HTMLCanvasElement>(null)
   const connection = useRef<MediaStream | null>(null)
   const generation = useRef(0)
-  const lastSeen = useRef('')
+  const session = useRef({ lastSeen: '' })
   const waiting = records.filter((r) => r.status === 'review')
   const saved = records.filter((r) => r.status === 'saved').length
   const repeats = records.filter((r) => r.status === 'duplicate' || r.repeated).length
@@ -235,7 +253,7 @@ export function LiveScan({ max, records, setRecords, save, open, details, blocke
     setPicking(false)
     setCrop(null)
     setState('muted')
-    lastSeen.current = ''
+    session.current = { lastSeen: '' }
   }
 
   useEffect(() => {
@@ -300,42 +318,47 @@ export function LiveScan({ max, records, setRecords, save, open, details, blocke
     setLast(item)
     setRecords((all) => upsertRecord(all, item))
   }
-  const onMatch = useEffectEvent((read: Reading) => {
-    if (!connection.current || disabled) return
-    const entry = { id: read.id, ivs: read.ivs, cp: read.cp }
-    const key = entryKey(entry)
-    const reason = reviewReason(read)
-    // Pausing or reviewing a scan restarts sampling on the same appraisal.
-    // Don't put a dismissed or corrected reading straight back in the queue.
-    const signature = key + '/' + (reason ?? '')
-    if (lastSeen.current === signature) return
-    lastSeen.current = signature
-    const status = reason ? 'review' : save(entry)
-    if (status === 'review') {
-      record({
-        entry,
-        key,
-        status,
-        reason: reason ?? 'Browser storage unavailable',
-        preview: reviewImage(preview.current!),
-      })
-    } else record({ entry, key, status })
+  const onCapture = useEffectEvent((capture: Capture, source: { lastSeen: string }) => {
+    return queue.enqueue(capture, (read, preview) => {
+      const entry = { id: read.id, ivs: read.ivs, cp: read.cp }
+      const key = entryKey(entry)
+      const reason = reviewReason(read)
+      // Pausing or reviewing a scan restarts sampling on the same appraisal.
+      // Don't put a dismissed or corrected reading straight back in the queue.
+      const signature = key + '/' + (reason ?? '')
+      if (source.lastSeen === signature) return
+      source.lastSeen = signature
+      const status = reason ? 'review' : save(entry)
+      if (status === 'review') {
+        record({
+          entry,
+          key,
+          status,
+          reason: reason ?? 'Browser storage unavailable',
+          preview,
+        })
+      } else record({ entry, key, status })
+    })
   })
 
   useEffect(() => {
     if (!stream || disabled) return
+    // Cleanup can submit the last buffered frame after Stop has cleared
+    // connection.current. Keep that result associated with its own session.
+    const source = session.current
     return watchAppraisals({
       video: video.current!,
       preview: preview.current!,
       crop,
       state: setState,
-      match: onMatch,
+      full: () => queue.full,
+      enqueue: (capture) => onCapture(capture, source),
       error: (message) => {
         stop()
         setError(message)
       },
     })
-  }, [stream, disabled, crop])
+  }, [stream, disabled, crop, queue])
 
   function resolve(item: ScanRecord, entry?: Entry) {
     if (entry) {
@@ -438,11 +461,13 @@ export function LiveScan({ max, records, setRecords, save, open, details, blocke
           ) : (
             <Standby />
           )}
-          <div className="view-hint" role="status">
+          <div className={'view-hint ' + (stream && !disabled ? state : '')} role="status">
             {stream && !disabled && state === 'checking' ? (
               <LoaderCircle size={17} className="spinner" />
-            ) : stream && state === 'ready' && !disabled ? (
+            ) : stream && (state === 'ready' || state === 'captured') && !disabled ? (
               <Check size={17} />
+            ) : stream && state === 'full' && !disabled ? (
+              <CircleAlert size={17} />
             ) : (
               <Smartphone size={17} />
             )}
@@ -453,9 +478,12 @@ export function LiveScan({ max, records, setRecords, save, open, details, blocke
               : 'Waiting for a mirrored phone'}
           </div>
         </section>
-        {current || stream ? (
+        {current || stream || processing > 0 ? (
           <section className="card session">
             <div className="tallies">
+              <div className={processing > 0 ? 'busy' : ''}>
+                <b>{processing}</b>Processing
+              </div>
               <div>
                 <b>{saved}</b>Saved
               </div>
@@ -471,18 +499,22 @@ export function LiveScan({ max, records, setRecords, save, open, details, blocke
             ) : (
               <div className="first-scan">
                 <ScanLine size={38} />
-                <h2>Ready for your first appraisal</h2>
+                <h2>{processing ? 'Reading captured appraisals…' : 'Ready for your first appraisal'}</h2>
                 <p>
-                  Show all three IV bars and wait for them to settle. Swipe after the result appears here.
+                  {processing
+                    ? 'Results will appear here as they finish.'
+                    : 'Swipe as each set of IV bars settles. Scans save in the background.'}
                 </p>
               </div>
             )}
             <div className="auto-note">
               <ShieldCheck size={20} />
               <p>
-                {stream
-                  ? 'Auto-save is on. Matches with the same form, CP and IVs are skipped.'
-                  : 'Share your mirror again to continue. Your saved Pokémon are in Collection.'}
+                {processing
+                  ? 'Captured scans will finish even if you stop sharing. Keep RankDex open until processing reaches zero.'
+                  : stream
+                    ? 'Auto-save is on. Matches with the same form, CP and IVs are skipped.'
+                    : 'Share your mirror again to continue. Your saved Pokémon are in Collection.'}
               </p>
             </div>
           </section>

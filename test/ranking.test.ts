@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { atLevel, byId, currentLevel, example, findSpecies, rankIVs, type Entry, type IVs } from '../src/rank'
+import {
+  atLevel,
+  byId,
+  currentLevel,
+  example,
+  findSpecies,
+  formatPercentile,
+  rankIVs,
+  type Entry,
+  type IVs,
+} from '../src/rank'
 import { bestByLeague, branches, compareFamily, evolutionPaths } from '../src/evolutions'
 
 test('appraisal matches CP, HP and competition ranks at level 50', () => {
@@ -43,6 +53,10 @@ test('inclusive cap, level limits and above-cap warnings', () => {
   assert.deepEqual([gl.cp, gl.rank, gl.overCap, gl.percentile], [1500, 1, true, 100])
   assert.equal(rankIVs(umbreon, 2500, 40).level, 40)
   assert.equal(rankIVs(umbreon, 2500, 51).level, 51)
+  assert.equal(formatPercentile(100), '100%')
+  assert.equal(formatPercentile(99.975), '>99.9%')
+  assert.equal(formatPercentile(99.7), '99.7%')
+  assert.equal(formatPercentile(0), '0%')
   assert.equal(findSpecies('Marowak Alolan')[0]?.id, 'marowak_alolan')
   assert.equal(findSpecies('#0105')[0].dex, 105)
 })

@@ -1,5 +1,5 @@
-import { byId, currentLevel, entryKey, type Entry } from './rank'
-import type { Pixels } from './scan'
+import { byId, currentLevel, type Entry, type IVs } from './rank'
+import type { Mask, Pixels } from './scan'
 
 // Fractions of the shared window, so a resize doesn't invalidate a manual crop.
 export type Crop = { x: number; y: number; width: number; height: number }
@@ -75,32 +75,118 @@ export function reviewReason(read: Reading): string | undefined {
   if (read.review) return 'Confirm the form'
 }
 
-// Require agreement across complete readings, not just the three bars. A swipe
-// can change the name before the IV animation catches up, or retain the same IVs.
-export class StableReadings {
-  private key = ''
-  private count = 0
-  private first = 0
-  private last = 0
-  private reported = false
+export type FrameSignature = {
+  ivs: IVs
+  fills?: number[]
+  name?: Mask
+  cp?: Mask
+  contrast?: number
+}
 
-  observe(read: Reading | null, time: number) {
-    if (!read) {
-      this.key = ''
-      return 'waiting'
+function sameInk(a?: Mask, b?: Mask) {
+  if (!a || !b) return a === b
+  if (a.width !== b.width || a.height !== b.height) return false
+  let changed = 0,
+    ink = 0
+  for (let i = 0; i < a.data.length; i++) {
+    if (a.data[i] !== b.data[i]) changed++
+    if (!a.data[i] || !b.data[i]) ink++
+  }
+  // Tolerate a little video noise along the text edges. Measure it against
+  // the ink alone so a single changed digit isn't lost in the white margins.
+  return changed <= ink * 0.08
+}
+
+function sameBars(a: FrameSignature, b: FrameSignature) {
+  // Rounded IVs can stay the same while the bars are still filling. Allow
+  // about two pixels of edge noise on a 156-pixel track at detection size.
+  const previous = a.fills
+  if (previous && b.fills?.some((value, i) => Math.abs(value - previous[i]) > 0.22)) return false
+  return a.ivs.every((v, i) => v === b.ivs[i])
+}
+
+function steadyPair(a: FrameSignature, b: FrameSignature) {
+  // Less than one pixel of drift at detection size. Both readings must
+  // also be near a whole tick so a moving bar cannot simply round down.
+  const previous = a.fills
+  if (!a.name || !a.cp || !previous || !b.fills) return false
+  return b.fills.every(
+    (value, i) =>
+      Math.abs(value - previous[i]) < 0.08 &&
+      Math.abs(value - b.ivs[i]) <= 0.22 &&
+      Math.abs(previous[i] - a.ivs[i]) <= 0.22,
+  )
+}
+
+// Keep a short run of matching samples. Only the best verified image needs
+// to outlive a video callback, even when the user holds the same appraisal.
+export class CaptureGate<T> {
+  private samples: { frame: FrameSignature; time: number }[] = []
+  private best?: { image: T; contrast: number }
+  private captured = false
+  private readonly enqueue: (image: T) => boolean
+
+  constructor(enqueue: (image: T) => boolean) {
+    this.enqueue = enqueue
+  }
+
+  // A still mirror might stop delivering frames. Also used when the user
+  // pauses, stops sharing or swipes away before the selection window closes.
+  commit() {
+    if (!this.best) return this.captured ? 'captured' : 'checking'
+    if (!this.enqueue(this.best.image)) return 'full'
+    this.best = undefined
+    this.captured = true
+    return 'captured'
+  }
+
+  finish() {
+    const result = this.commit()
+    if (result !== 'full') {
+      this.samples = []
+      this.captured = false
     }
-    const key = entryKey(read) + '/' + read.review
-    if (key !== this.key || time - this.last > 1800) {
-      this.key = key
-      this.first = time
-      this.count = 0
-      this.reported = false
+    return result
+  }
+
+  observe(frame: FrameSignature, time: number, snapshot: () => T | undefined) {
+    const first = this.samples[0]
+    const last = this.samples.at(-1)
+    if (first && last) {
+      const gap = time - last.time > 550
+      const sameText = sameInk(first.frame.cp, frame.cp) && sameInk(first.frame.name, frame.name)
+      if (gap || !sameText || !sameBars(first.frame, frame)) {
+        // Continued motion under unchanged text invalidates a brief plateau.
+        if (!gap && sameText && frame.name && frame.cp) {
+          const rising = frame.ivs.every((value, i) => value >= first.frame.ivs[i])
+          if (this.samples.length === 2 || rising) this.best = undefined
+        }
+        if (this.finish() === 'full') return 'full'
+      } else if (this.captured) {
+        last.time = time
+        return 'captured'
+      }
     }
-    this.last = time
-    if (this.reported) return 'held'
-    this.count++
-    if (this.count < 3 || time - this.first < 500) return 'checking'
-    this.reported = true
+    this.samples.push({ frame, time })
+    if (this.samples.length > 4) this.samples.shift()
+    const start = this.samples[0]
+    const span = time - start.time
+    const settled = this.samples.length >= 3 && span >= 60
+    // A quick swipe may leave just two distinct frames. Require both text
+    // regions, nearly stationary bars and fills near whole IV ticks.
+    const short = this.samples.length === 2 && span >= 28 && steadyPair(start.frame, frame)
+    if (!settled && !short) return this.best ? 'ready' : 'checking'
+
+    const contrast = frame.contrast ?? 0
+    if (!this.best || contrast > this.best.contrast) {
+      const image = snapshot()
+      if (image !== undefined) this.best = { image, contrast }
+    }
+    if (!this.best) {
+      this.samples = []
+      return 'checking'
+    }
+    if (settled && (this.samples.length >= 4 || span >= 100)) return this.commit()
     return 'ready'
   }
 }

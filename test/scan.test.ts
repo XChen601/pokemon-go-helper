@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readBars, scan } from '../src/scan'
+import { readBars, scan, textMasks } from '../src/scan'
+import { fullFrame } from '../src/live'
+import { watchAppraisals, type Capture, type ScanState } from '../src/liveCapture'
 import type { IVs } from '../src/rank'
 
 function appraisal(ivs: IVs, width = 600, height = 1200, empty = [226, 226, 228]) {
@@ -25,8 +27,98 @@ test('segmented bars include zero, dividers and perfect red bars', () => {
   for (let i = 0; i <= 15; i++) {
     const ivs: IVs = [i, 15 - i, 15]
     assert.deepEqual(readBars(appraisal(ivs, 360, 640)), ivs)
+    assert.deepEqual(readBars(appraisal(ivs, 450, 975)), ivs)
     assert.deepEqual(readBars(appraisal(ivs, 900, 1950)), ivs)
   }
+})
+
+test('sharper CP edges score higher even when both masks have the same shape', () => {
+  const image = appraisal([4, 8, 10], 450, 975)
+  const digits = (background: number) => {
+    image.data.fill(background, 0, 450 * 110 * 4)
+    for (let y = 38; y < 62; y++) {
+      image.data.fill(255, (450 * y + 210) * 4, (450 * y + 240) * 4)
+    }
+    return textMasks(image)
+  }
+  const clear = digits(40)
+  const faint = digits(200)
+  assert.ok(clear.cp)
+  assert.deepEqual(clear.cp, faint.cp)
+  assert.ok(clear.contrast > faint.contrast)
+})
+
+test('live capture samples small frames and queues only confirmed full-size frames during rapid swipes', (t) => {
+  let callback!: VideoFrameRequestCallback
+  let requested = 0, cancelled = 0
+  const track = new EventTarget()
+  const video = {
+    videoWidth: 1080, videoHeight: 2340, readyState: 4,
+    srcObject: { getVideoTracks: () => [track] },
+    requestVideoFrameCallback(fn: VideoFrameRequestCallback) {
+      callback = fn
+      return ++requested
+    },
+    cancelVideoFrameCallback(id: number) {
+      cancelled = id
+    },
+  } as unknown as HTMLVideoElement
+  let ivs: IVs = [11, 15, 11]
+  let mismatch = true
+  const widths: number[] = []
+  function canvas() {
+    const surface = {
+      width: 0, height: 0,
+      getContext: () => ({
+        canvas: surface,
+        drawImage(source: unknown) {
+          if (surface.width !== 225) assert.equal(source, video)
+        },
+        getImageData(_x: number, _y: number, w: number, h: number) {
+          widths.push(w)
+          return appraisal(w === 900 && mismatch ? [1, 2, 3] : ivs, w, h)
+        },
+      }),
+      toDataURL: () => 'preview',
+    }
+    return surface as unknown as HTMLCanvasElement
+  }
+  Object.defineProperty(globalThis, 'document', { configurable: true, value: { createElement: canvas } })
+  t.after(() => Reflect.deleteProperty(globalThis, 'document'))
+  const jobs: Capture[] = []
+  const states: ScanState[] = []
+  const stop = watchAppraisals({
+    video, preview: canvas(), crop: fullFrame,
+    state: (s) => states.push(s),
+    enqueue: (job) => !!jobs.push(job),
+    error: (message) => assert.fail(message),
+  })
+  const deliver = (i: number) => callback(0, { mediaTime: i / 30 } as VideoFrameCallbackMetadata)
+  for (const i of [0, 1, 2]) deliver(i)
+  assert.deepEqual(widths, [450, 450, 450, 900])
+  assert.deepEqual(states, ['checking', 'checking', 'checking'])
+  assert.equal(jobs.length, 0)
+  mismatch = false
+  for (const i of [3, 4, 5, 6]) deliver(i)
+  assert.equal(jobs.length, 1)
+  assert.equal(jobs[0].frame.width, 900)
+  assert.equal(jobs[0].frame.height, 1950)
+  ivs = [13, 11, 15]
+  for (const i of [7, 8, 9]) deliver(i)
+  assert.equal(jobs.length, 1)
+  assert.equal(states.at(-1), 'ready')
+  track.dispatchEvent(new Event('mute'))
+  assert.deepEqual(jobs.map((job) => job.ivs), [[11, 15, 11], [13, 11, 15]])
+  assert.deepEqual(widths.slice(4), [450, 450, 450, 900, 450, 450, 450, 450, 900])
+  assert.equal(states.at(-1), 'muted')
+  ivs = [0, 15, 14]
+  for (const i of [10, 11, 12]) deliver(i)
+  assert.equal(jobs.length, 2)
+  stop()
+  stop()
+  assert.equal(jobs.length, 3)
+  assert.deepEqual(jobs[2].ivs, [0, 15, 14])
+  assert.equal(cancelled, requested)
 })
 
 test('pale AirDroid tracks retain their full length, including zero and low IVs', () => {

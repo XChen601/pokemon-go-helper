@@ -21,7 +21,7 @@ function color(r: number, g: number, b: number) {
   return 0
 }
 
-export function readBars({ data, width: w, height: h }: Pixels): IVs | undefined {
+export function measureBars({ data, width: w, height: h }: Pixels) {
   const bands: Row[][] = []
   for (let y = Math.floor(h * 0.38); y < h; y++) {
     let start = -1,
@@ -72,8 +72,13 @@ export function readBars({ data, width: w, height: h }: Pixels): IVs | undefined
       continue
     if (!trio.every((r) => Math.abs(r.x - a.x) < 0.014 * w && Math.abs(r.length - a.length) < 0.018 * w))
       continue
-    return trio.map((row) => Math.round((15 * row.fill) / row.length)) as IVs
+    const fills = trio.map((row) => (15 * row.fill) / row.length)
+    return { ivs: fills.map(Math.round) as IVs, fills }
   }
+}
+
+export function readBars(img: Pixels): IVs | undefined {
+  return measureBars(img)?.ivs
 }
 
 function band(
@@ -103,7 +108,7 @@ function band(
   }
 }
 
-function mask(img: Pixels, x1: number, x2: number, y1: number, y2: number, test: Test): Mask {
+function mask(img: Pixels, x1: number, x2: number, y1: number, y2: number, test: Test) {
   const left = Math.round(x1 * img.width),
     top = Math.max(0, Math.round(y1))
   const width = Math.round(x2 * img.width) - left,
@@ -113,7 +118,7 @@ function mask(img: Pixels, x1: number, x2: number, y1: number, y2: number, test:
     const p = 4 * ((top + Math.floor(i / width)) * img.width + left + (i % width))
     data[i] = test(img.data[p], img.data[p + 1], img.data[p + 2]) ? 0 : 255
   }
-  return { data, width, height }
+  return { data, width, height, left, top }
 }
 
 const white: Test = (r, g, b) => r > 230 && g > 230 && b > 230
@@ -148,6 +153,26 @@ function findCP(img: Pixels, ink: Test = white) {
     }
   }
   return mask(img, left, 0.655, line.start - 0.014 * w, line.start + 0.076 * w, ink)
+}
+
+// Measure contrast across the edges of the actual letters, ignoring the
+// animated background. Sharper frames have a larger change at each edge.
+function edgeContrast(img: Pixels, region?: ReturnType<typeof mask>) {
+  if (!region) return 0
+  const { data, width, left, top } = region
+  let edges = 0, contrast = 0
+  for (let i = 1; i < data.length; i++) {
+    if (data[i] === data[i - 1] || i % width === 0) continue
+    const p = 4 * ((top + Math.floor(i / width)) * img.width + left + (i % width))
+    contrast += Math.abs(img.data[p + 1] - img.data[p - 3])
+    edges++
+  }
+  return edges ? contrast / edges : 0
+}
+
+export function textMasks(img: Pixels) {
+  const name = findName(img)?.image, cp = findCP(img)
+  return { name, cp, contrast: edgeContrast(img, name) + edgeContrast(img, cp) }
 }
 
 // Use visible type medallions as a hint for regional variants with the same name.

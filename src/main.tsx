@@ -1,11 +1,16 @@
 import { StrictMode, useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
+  ArrowDown,
+  ArrowUp,
   Bookmark,
   Check,
   CircleHelp,
   CloudUpload,
   Layers,
+  LayoutGrid,
+  List,
+  ListChecks,
   LoaderCircle,
   LockKeyhole,
   PencilLine,
@@ -13,6 +18,7 @@ import {
   ScanLine,
   Search,
   Settings2,
+  Star,
   Trash2,
   Upload,
   X,
@@ -22,6 +28,7 @@ import {
   entryKey,
   example,
   format,
+  formatPercentile,
   ivPercent,
   normalize,
   type Entry,
@@ -30,16 +37,20 @@ import {
 } from './rank'
 import { LiveScan } from './LiveScan'
 import type { ScanRecord } from './live'
+import { CaptureQueue } from './liveQueue'
+import { countSpeciesCopies, defaultSortDirection, sortCollection, type CollectionSort, type SortDirection } from './collectionSort'
+import { markCollectionLeaders } from './collectionBest'
 import { bestByLeague, compareFamily } from './evolutions'
 import { EvolutionTable } from './EvolutionTable'
 import { Insight, LeagueCard, Profile } from './Results'
 import { Portrait } from './Artwork'
 import { Details, Dialog, Editor, Help, Settings } from './Dialogs'
-import { analyzeFile } from './ocr'
+import { analyzeFile, analyzePixels } from './ocr'
 import './style.css'
 import './live.css'
 
 type View = 'checker' | 'collection' | 'live'
+type CollectionLayout = 'list' | 'grid'
 type Modal =
   'settings' | 'help' | 'edit' | 'manual' | 'review' | 'failure' | { form: Entry; result: Result } | null
 type Toast = { message: string; undo?: () => void }
@@ -52,61 +63,135 @@ function load<T>(key: string, fallback: T): T {
   }
 }
 
+function CollectionBestStar({ metric }: { metric: string }) {
+  const label = `Highest ${metric} percentage in this evolution family`
+  return (
+    <span className="collection-best-star" role="img" aria-label={label} title={label}>
+      <Star size={13} aria-hidden="true" />
+    </span>
+  )
+}
+
 function Collection({
   items,
   max,
   open,
   remove,
+  removeMany,
+  clearAll,
   add,
 }: {
   items: Entry[]
   max: MaxLevel
   open: (e: Entry) => void
   remove: (e: Entry) => void
+  removeMany: (entries: Entry[]) => boolean
+  clearAll: () => boolean
   add: () => void
 }) {
   const [query, setQuery] = useState('')
-  const [sort, setSort] = useState('recent')
-  const [include, setInclude] = useState(false)
+  const [sort, setSort] = useState<CollectionSort>('recent')
+  const [direction, setDirection] = useState<SortDirection>(() => defaultSortDirection('recent'))
+  const [include, setInclude] = useState(true)
+  const [starredOnly, setStarredOnly] = useState(false)
+  const [layout, setLayout] = useState<CollectionLayout>(() => {
+    const saved = load<string>('rankdex.collectionView', 'list')
+    return saved === 'grid' ? 'grid' : 'list'
+  })
+  const [selecting, setSelecting] = useState(false)
+  const [selected, setSelected] = useState<Set<string>>(() => new Set())
+  const [confirmClear, setConfirmClear] = useState(false)
+  function changeLayout(next: CollectionLayout) {
+    setLayout(next)
+    try {
+      localStorage.setItem('rankdex.collectionView', JSON.stringify(next))
+    } catch {
+      // Non-critical preference; keep in-memory choice if storage is unavailable.
+    }
+  }
   const families = useMemo(
     () =>
       items.map((entry) => ({
         entry,
+        key: entryKey(entry),
         pokemon: byId.get(entry.id)!,
         family: compareFamily(entry, max),
       })),
     [items, max],
   )
-  const visible = families
-    .filter(({ family }) =>
-      family.rows.some(
-        ({ pokemon }, i) =>
-          (include || i === 0) &&
-          (normalize(pokemon.name).includes(normalize(query)) ||
-            String(pokemon.dex).padStart(4, '0').includes(query.replace('#', ''))),
-      ),
+  const ranked = useMemo(
+    () =>
+      markCollectionLeaders(families.map((row) => ({ ...row, ranks: bestByLeague(row.family, include) }))),
+    [families, include],
+  )
+  const matching = ranked.filter(({ family, leaders }) => {
+    if (starredOnly && !Object.values(leaders).some(Boolean)) return false
+
+    return family.rows.some(
+      ({ pokemon }, i) =>
+        (include || i === 0) &&
+        (normalize(pokemon.name).includes(normalize(query)) ||
+          String(pokemon.dex).padStart(4, '0').includes(query.replace('#', ''))),
     )
-    .map((row) => ({ ...row, ranks: bestByLeague(row.family, include) }))
-  if (sort === 'name') visible.sort((a, b) => a.pokemon.name.localeCompare(b.pokemon.name))
-  if (sort === 'great' || sort === 'ultra') {
-    const i = sort === 'great' ? 0 : 1
-    visible.sort(
-      (a, b) =>
-        Number(a.ranks[i].result.overCap) - Number(b.ranks[i].result.overCap) ||
-        a.ranks[i].result.rank - b.ranks[i].result.rank,
-    )
+  })
+  const copyCounts = useMemo(() => countSpeciesCopies(items, include), [items, include])
+  const visible = sortCollection(matching, sort, direction, copyCounts, include)
+  const copyLabel = (id: string) => {
+    const count = copyCounts.get(id)!
+    return `${count} ${include ? 'family ' : ''}${count === 1 ? 'copy' : 'copies'}`
   }
+  const directionLabel = direction === 'asc' ? 'Ascending' : 'Descending'
+  const directionAction = `Sort order: ${directionLabel}. Switch to ${direction === 'asc' ? 'descending' : 'ascending'}`
   if (!items.length)
     return (
       <section className="empty card">
         <Bookmark size={36} />
         <h2>No saved Pokémon yet</h2>
-        <p>Check a Pokémon, then save it here to compare its ranks.</p>
+        <p>Check a Pokémon, then save it here to compare its percentiles.</p>
         <button className="button save" onClick={add}>
           Open IV Checker
         </button>
       </section>
     )
+  const validKeys = new Set(families.map((row) => row.key))
+  const activeSelected = new Set([...selected].filter((key) => validKeys.has(key)))
+  const selectedEntries = families
+    .filter((row) => activeSelected.has(row.key))
+    .map((row) => row.entry)
+  const visibleKeys = visible.map((row) => row.key)
+  const allVisibleSelected =
+    visibleKeys.length > 0 && visibleKeys.every((key) => activeSelected.has(key))
+  const filtered = visible.length < items.length
+  const toggleSelect = (key: string) =>
+    setSelected((prev) => {
+      const next = new Set([...prev].filter((k) => validKeys.has(k)))
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
+  const toggleSelectAll = () =>
+    setSelected((prev) => {
+      const next = new Set([...prev].filter((k) => validKeys.has(k)))
+      if (allVisibleSelected) {
+        for (const key of visibleKeys) next.delete(key)
+      } else {
+        for (const key of visibleKeys) next.add(key)
+      }
+      return next
+    })
+  const exitSelect = () => {
+    setSelecting(false)
+    setSelected(new Set())
+  }
+  const deleteSelected = () => {
+    if (selectedEntries.length && removeMany(selectedEntries)) exitSelect()
+  }
+  const confirmClearAll = () => {
+    if (clearAll()) {
+      exitSelect()
+      setConfirmClear(false)
+    }
+  }
   return (
     <section className="card collection">
       <div className="filters">
@@ -120,57 +205,293 @@ function Collection({
             onChange={(e) => setQuery(e.target.value)}
           />
         </div>
-        <select aria-label="Sort collection" value={sort} onChange={(e) => setSort(e.target.value)}>
-          <option value="recent">Recently saved</option>
-          <option value="name">Name A–Z</option>
-          <option value="great">Great League rank</option>
-          <option value="ultra">Ultra League rank</option>
-        </select>
-        <label className="toggle">
-          <input type="checkbox" checked={include} onChange={(e) => setInclude(e.target.checked)} />
-          Include evolutions
-        </label>
+        <div className="filter-controls">
+          <select
+            aria-label="Sort collection"
+            value={sort}
+            onChange={(e) => {
+              const next = e.target.value as CollectionSort
+              setSort(next)
+              setDirection(defaultSortDirection(next))
+            }}
+          >
+            <option value="recent">Date saved</option>
+            <option value="name">Name</option>
+            <option value="cp">CP</option>
+            <option value="copies">Species copies</option>
+            <option value="great">Great League percentile</option>
+            <option value="ultra">Ultra League percentile</option>
+          </select>
+          <button
+            type="button"
+            className="sort-direction"
+            aria-label={directionAction}
+            title={directionAction}
+            onClick={() => setDirection((current) => (current === 'asc' ? 'desc' : 'asc'))}
+          >
+            {direction === 'asc' ? <ArrowUp size={17} aria-hidden="true" /> : <ArrowDown size={17} aria-hidden="true" />}
+            <span>{directionLabel}</span>
+          </button>
+          <div className="view-switch" role="group" aria-label="Collection view">
+            <button
+              type="button"
+              aria-label="List view"
+              title="List view"
+              aria-pressed={layout === 'list'}
+              onClick={() => changeLayout('list')}
+            >
+              <List size={17} />
+            </button>
+            <button
+              type="button"
+              aria-label="Grid view"
+              title="Grid view"
+              aria-pressed={layout === 'grid'}
+              onClick={() => changeLayout('grid')}
+            >
+              <LayoutGrid size={17} />
+            </button>
+          </div>
+        </div>
+      </div>
+      <div className={'collection-bar' + (selecting ? ' selecting' : '')}>
+        {selecting ? (
+          <>
+            <div className="selection-summary">
+              <button
+                type="button"
+                className="collection-tool"
+                disabled={!visibleKeys.length}
+                onClick={toggleSelectAll}
+              >
+                {allVisibleSelected
+                  ? filtered
+                    ? 'Deselect shown'
+                    : 'Deselect all'
+                  : filtered
+                    ? 'Select shown'
+                    : 'Select all'}
+              </button>
+              <span className="selected-count">{activeSelected.size} selected</span>
+            </div>
+            <div className="collection-actions">
+              <button
+                type="button"
+                className="collection-tool danger"
+                disabled={!selectedEntries.length}
+                onClick={deleteSelected}
+              >
+                <Trash2 size={15} />
+                Remove{selectedEntries.length > 0 ? ' (' + selectedEntries.length + ')' : ''}
+              </button>
+              <button type="button" className="collection-tool" onClick={exitSelect}>
+                Done
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="collection-options">
+              <label className="toggle">
+                <input type="checkbox" checked={include} onChange={(e) => setInclude(e.target.checked)} />
+                Include evolutions
+              </label>
+              <label className="toggle">
+                <input type="checkbox" checked={starredOnly} onChange={(e) => setStarredOnly(e.target.checked)} />
+                Starred only
+              </label>
+            </div>
+            <div className="collection-actions">
+              <button
+                type="button"
+                className="collection-tool"
+                onClick={() => {
+                  setSelected(new Set())
+                  setSelecting(true)
+                }}
+              >
+                <ListChecks size={16} />
+                Select
+              </button>
+              <button
+                type="button"
+                className="collection-tool danger"
+                onClick={() => setConfirmClear(true)}
+              >
+                <Trash2 size={15} />
+                Clear all
+              </button>
+            </div>
+          </>
+        )}
       </div>
       {include && (
         <p className="compare-note">
-          Best IV rank per league across each Pokémon and its evolutions. When CP is unknown, all stages are
-          considered. Select a Pokémon for the full comparison.
+          Best IV percentile per league across each Pokémon and its evolutions. When CP is unknown, all
+          stages are considered. Select a Pokémon for the full comparison.
         </p>
       )}
-      {visible.map(({ entry, pokemon, ranks, family }) => (
-        <div className="item" key={entryKey(entry)}>
-          <button className="item-content" onClick={() => open(entry)}>
-            <Portrait pokemon={pokemon} />
-            <div>
-              <h3>{pokemon.name}</h3>
-              <span>
-                {entry.cp ? 'CP ' + format(entry.cp) + ' · ' : ''}
-                {entry.ivs.join(' / ')} · {ivPercent(entry.ivs)}
-              </span>
-              {family.rows.length > 1 && (
-                <span className="paths">
-                  {family.rows.length - 1} evolution{family.rows.length > 2 ? 's' : ''}
-                </span>
-              )}
-            </div>
-            {ranks.map(({ result: r, pokemon: best }) => (
-              <div className="metric" key={r.cap}>
-                <span>{r.cap === 1500 ? 'Great' : 'Ultra'} League</span>
-                <b>{r.overCap ? 'Over cap' : '#' + format(r.rank)}</b>
-                {include && !r.overCap && <span>{best.name}</span>}
+      <p className="collection-best-note">
+        <Star size={14} aria-hidden="true" /> One winner per evolution family in each category.
+      </p>
+      {visible.length > 0 && layout === 'list' && (
+        <div className="collection-list">
+          {visible.map(({ entry, key, pokemon, ranks, family, leaders }) => {
+            const checked = activeSelected.has(key)
+            return (
+              <div
+                className={'item' + (selecting ? ' selecting' : '') + (checked ? ' selected' : '')}
+                key={key}
+              >
+                <button
+                  type="button"
+                  className="item-content"
+                  aria-pressed={selecting ? checked : undefined}
+                  onClick={() => (selecting ? toggleSelect(key) : open(entry))}
+                >
+                  {selecting && (
+                    <span className={'select-check' + (checked ? ' checked' : '')} aria-hidden="true">
+                      {checked && <Check size={14} strokeWidth={3} />}
+                    </span>
+                  )}
+                  <Portrait pokemon={pokemon} />
+                  <div>
+                    <h3>{pokemon.name}</h3>
+                    {sort === 'copies' && <span>{copyLabel(entry.id)}</span>}
+                    <span>
+                      {entry.cp ? 'CP ' + format(entry.cp) + ' · ' : ''}
+                      {entry.ivs.join(' / ')} ·{' '}
+                      <span className="collection-percent">
+                        {ivPercent(entry.ivs)}
+                        {leaders.iv && <CollectionBestStar metric="Overall IV" />}
+                      </span>
+                    </span>
+                    {family.rows.length > 1 && (
+                      <span className="paths">
+                        {family.rows.length - 1} evolution{family.rows.length > 2 ? 's' : ''}
+                      </span>
+                    )}
+                  </div>
+                  {ranks.map(({ result: r, pokemon: best }) => (
+                    <div className="metric" key={r.cap}>
+                      <span>{r.cap === 1500 ? 'Great' : 'Ultra'} League</span>
+                      <b className="collection-percent" title={r.overCap ? undefined : 'IV rank #' + format(r.rank)}>
+                        {r.overCap ? 'Over cap' : formatPercentile(r.percentile)}
+                        {leaders[r.cap === 1500 ? 'great' : 'ultra'] && (
+                          <CollectionBestStar metric={r.cap === 1500 ? 'Great League' : 'Ultra League'} />
+                        )}
+                      </b>
+                      {include && !r.overCap && <span>{best.name}</span>}
+                    </div>
+                  ))}
+                </button>
+                {!selecting && (
+                  <button
+                    className="round remove"
+                    aria-label={'Remove ' + pokemon.name}
+                    onClick={() => remove(entry)}
+                  >
+                    <Trash2 size={17} />
+                  </button>
+                )}
               </div>
-            ))}
-          </button>
-          <button
-            className="round remove"
-            aria-label={'Remove ' + pokemon.name}
-            onClick={() => remove(entry)}
-          >
-            <Trash2 size={17} />
-          </button>
+            )
+          })}
         </div>
-      ))}
-      {!visible.length && <p className="nothing">No Pokémon match this search.</p>}
+      )}
+      {visible.length > 0 && layout === 'grid' && (
+        <div className="collection-grid">
+          {visible.map(({ entry, key, pokemon, ranks, family, leaders }) => {
+            const checked = activeSelected.has(key)
+            return (
+              <div className={'grid-card' + (checked ? ' selected' : '')} key={key}>
+                <button
+                  type="button"
+                  className="grid-card-content"
+                  aria-pressed={selecting ? checked : undefined}
+                  onClick={() => (selecting ? toggleSelect(key) : open(entry))}
+                >
+                  {selecting && (
+                    <span className={'select-check' + (checked ? ' checked' : '')} aria-hidden="true">
+                      {checked && <Check size={14} strokeWidth={3} />}
+                    </span>
+                  )}
+                  <div className="grid-portrait">
+                    <Portrait pokemon={pokemon} />
+                  </div>
+                  <div className="grid-meta">
+                    <h3>{pokemon.name}</h3>
+                    {sort === 'copies' && <span>{copyLabel(entry.id)}</span>}
+                    <span>
+                      {entry.cp ? 'CP ' + format(entry.cp) + ' · ' : ''}
+                      <span className="collection-percent">
+                        {ivPercent(entry.ivs)}
+                        {leaders.iv && <CollectionBestStar metric="Overall IV" />}
+                      </span>
+                    </span>
+                    <span>{entry.ivs.join(' / ')}</span>
+                    {family.rows.length > 1 && (
+                      <span className="paths">
+                        {family.rows.length - 1} evolution{family.rows.length > 2 ? 's' : ''}
+                      </span>
+                    )}
+                  </div>
+                  <div className="grid-leagues">
+                    {ranks.map(({ result: r, pokemon: best }) => {
+                      const league = r.cap === 1500 ? 'great' : 'ultra'
+                      return (
+                        <div className="grid-league" key={r.cap}>
+                          <span>
+                            <i className={'league-dot ' + league} aria-hidden="true" />
+                            {r.cap === 1500 ? 'Great' : 'Ultra'}
+                          </span>
+                          <b className="collection-percent" title={r.overCap ? undefined : 'IV rank #' + format(r.rank)}>
+                            {r.overCap ? 'Over cap' : formatPercentile(r.percentile)}
+                            {leaders[league] && (
+                              <CollectionBestStar metric={r.cap === 1500 ? 'Great League' : 'Ultra League'} />
+                            )}
+                          </b>
+                          {include && !r.overCap && <span className="best-form">{best.name}</span>}
+                        </div>
+                      )
+                    })}
+                  </div>
+                </button>
+                {!selecting && (
+                  <button
+                    className="round remove"
+                    aria-label={'Remove ' + pokemon.name}
+                    onClick={() => remove(entry)}
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      )}
+      {!visible.length && (
+        <p className="nothing">{starredOnly ? 'No Pokémon match these filters.' : 'No Pokémon match this search.'}</p>
+      )}
+      {confirmClear && (
+        <Dialog title="Clear collection?" close={() => setConfirmClear(false)}>
+          <p>
+            {items.length === 1
+              ? 'Remove 1 saved Pokémon'
+              : 'Remove all ' + format(items.length) + ' saved Pokémon'}{' '}
+            from your collection? You can undo right after clearing.
+          </p>
+          <div className="actions retry">
+            <button type="button" className="button secondary" onClick={() => setConfirmClear(false)}>
+              Cancel
+            </button>
+            <button type="button" className="button primary" onClick={confirmClearAll}>
+              Clear collection
+            </button>
+          </div>
+        </Dialog>
+      )}
     </section>
   )
 }
@@ -178,6 +499,10 @@ function Collection({
 function App() {
   const [page, setPage] = useState<View>('checker')
   const [records, setRecords] = useState<ScanRecord[]>([])
+  const [lastScan, setLastScan] = useState<ScanRecord>()
+  const [processing, setProcessing] = useState(0)
+  // Captures already accepted keep processing after Stop or a page change.
+  const [queue] = useState(() => new CaptureQueue(analyzePixels, setProcessing))
   const [entry, setEntry] = useState<Entry>(example)
   const [collection, setCollection] = useState<Entry[]>(() => {
     const items = load<Entry[]>('rankdex.collection', [])
@@ -191,6 +516,7 @@ function App() {
         )
       : []
   })
+  const currentCollection = useRef(collection)
   const [max, setMax] = useState(() => {
     const level = load<MaxLevel>('rankdex.level', 50)
     return [40, 50, 51].includes(level) ? level : 50
@@ -223,26 +549,58 @@ function App() {
   }
   function updateCollection(items: Entry[]) {
     if (!persist('collection', items)) return false
+    currentCollection.current = items
     setCollection(items)
     return true
   }
   function saveScan(item: Entry): ScanRecord['status'] {
-    if (collection.some((existing) => entryKey(existing) === entryKey(item))) return 'duplicate'
-    return updateCollection([item, ...collection]) ? 'saved' : 'review'
+    // An older job may complete after another save but before a React render.
+    const items = currentCollection.current
+    const key = entryKey(item)
+    if (items.some((existing) => entryKey(existing) === key)) return 'duplicate'
+    return updateCollection([item, ...items]) ? 'saved' : 'review'
+  }
+  function removeItems(targets: Entry[], label?: string) {
+    const previous = currentCollection.current
+    const removedKeys = new Set(targets.map(entryKey))
+    const removed = previous.filter((p) => removedKeys.has(entryKey(p)))
+    if (!removed.length) return false
+    const next = previous.filter((p) => !removedKeys.has(entryKey(p)))
+    if (!updateCollection(next)) return false
+    const message =
+      label ??
+      (removed.length === 1
+        ? byId.get(removed[0].id)!.name + ' removed'
+        : removed.length + ' Pokémon removed')
+    notify({
+      message,
+      undo: () => {
+        const current = currentCollection.current
+        const currentKeys = new Set(current.map(entryKey))
+        const prevKeys = new Set(previous.map(entryKey))
+        const addedSince = current.filter((p) => !prevKeys.has(entryKey(p)))
+        const restored = previous.filter((p) => {
+          const k = entryKey(p)
+          return currentKeys.has(k) || removedKeys.has(k)
+        })
+        updateCollection([...addedSince, ...restored])
+      },
+    })
+    return true
   }
   function remove(item: Entry) {
-    const key = entryKey(item)
-    const filtered = collection.filter((p) => entryKey(p) !== key)
-    notify({ message: byId.get(item.id)!.name + ' removed', undo: () => updateCollection(collection) })
-    updateCollection(filtered)
+    removeItems([item])
+  }
+  function clearCollection() {
+    return removeItems(currentCollection.current, 'Collection cleared')
   }
   function save() {
     if (saved) {
       setPage('collection')
       return
     }
-    notify({ message: byId.get(entry.id)!.name + ' saved to collection' })
-    updateCollection([{ id: entry.id, ivs: entry.ivs, cp: entry.cp }, ...collection])
+    if (saveScan({ id: entry.id, ivs: entry.ivs, cp: entry.cp }) === 'saved')
+      notify({ message: byId.get(entry.id)!.name + ' saved to collection' })
   }
   async function processFile(file?: File) {
     if (!file || scanning) return
@@ -328,6 +686,9 @@ function App() {
             >
               <Radio />
               Live scan
+              {processing > 0 && page !== 'live' && (
+                <span className="count" aria-label={processing + ' processing'}>{processing}</span>
+              )}
             </button>
             <button
               aria-current={page === 'collection' ? 'page' : undefined}
@@ -359,6 +720,10 @@ function App() {
             max={max}
             records={records}
             setRecords={setRecords}
+            last={lastScan}
+            setLast={setLastScan}
+            queue={queue}
+            processing={processing}
             save={saveScan}
             open={show}
             details={details}
@@ -416,6 +781,8 @@ function App() {
                 max={max}
                 open={show}
                 remove={remove}
+                removeMany={(entries) => removeItems(entries)}
+                clearAll={clearCollection}
                 add={() => setPage('checker')}
               />
             )}

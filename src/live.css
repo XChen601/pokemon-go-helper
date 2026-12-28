@@ -10,6 +10,10 @@
 .view-top button { font-size:12px; gap:7px; color:white; background:#ffffff19; border-radius:8px; padding:8px 11px }
 .view-top button:hover { background:#ffffff35 }
 .view-hint { color:#dce1f4; font-size:13px; gap:7px; text-align:center }
+.view-hint.ready,.view-hint.captured,.view-hint.full { padding:7px 14px; border-radius:20px; font-weight:650 }
+.view-hint.ready,.view-hint.captured { background:#15443f; color:#9afbd3 }
+.view-hint.full { background:#533a2d; color:#ffda99 }
+.tallies .busy,.tallies .busy b { color:#6250c7 }
 .video-preview { max-width:100%; height:clamp(350px,51vh,520px); object-fit:contain; min-width:0 }
 .standby { padding:18px; position:relative }
 .standby::before,.standby::after { content:''; position:absolute; inset:0; border-radius:24px; border:3px solid #efedffbe; clip-path:polygon(0 0,17% 0,17% 15%,0 15%,0 85%,17% 85%,17% 100%,0 100%) }
@@ -115,6 +119,7 @@
   .crop-controls label {justify-content:space-between}
 }
 @media(max-width:395px){
+  .tallies div {font-size:11px}
   nav svg {display:none}
   .meta strong {font-size:13px}
   .type {padding-inline:8px}

@@ -14,6 +14,8 @@ export const format = (n: number) => n.toLocaleString('en-US')
 export const example: Entry = { id: 'marowak_alolan', cp: 776, ivs: [13, 15, 15] }
 export const entryKey = ({ id, ivs, cp }: Entry) => [id, ...ivs, cp].join('/')
 export const ivPercent = (ivs: IVs) => Number((((ivs[0] + ivs[1] + ivs[2]) / 45) * 100).toFixed(1)) + '%'
+export const formatPercentile = (p: number) =>
+  (p > 99.9 && p < 100 ? '>99.9' : Number(p.toFixed(1))) + '%'
 
 export function atLevel(base: number[], ivs: IVs, level: number) {
   const m = multipliers[2 * (level - 1)]
