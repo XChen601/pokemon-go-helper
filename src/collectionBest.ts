@@ -1,5 +1,5 @@
 import { evolutionFamilyId } from './evolutions'
-import { ivTotal, type Entry, type Result } from './rank'
+import { ivPercentValue, ivTotal, type Entry, type Result } from './rank'
 
 type RankedRow = {
   entry: Entry
@@ -9,6 +9,15 @@ type RankedRow = {
 const metrics = ['iv', 'great', 'ultra'] as const
 type Metric = (typeof metrics)[number]
 type Winner = { score: number; index: number }
+
+export function collectionHighlight({ entry, ranks }: RankedRow, enabled: boolean) {
+  if (!enabled) return
+  const overall = ivPercentValue(entry.ivs) > 95
+  const league = ranks.some(({ result }) => !result.overCap && result.percentile > 95)
+  if (overall && league) return 'Overall & league IV >95%'
+  if (overall) return 'Overall IV >95%'
+  if (league) return 'League IV >95%'
+}
 
 function scores({ entry, ranks }: RankedRow) {
   return {

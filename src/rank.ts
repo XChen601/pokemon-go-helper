@@ -14,7 +14,8 @@ export const format = (n: number) => n.toLocaleString('en-US')
 export const example: Entry = { id: 'totodile', cp: 845, ivs: [0, 15, 10] }
 export const entryKey = ({ id, ivs, cp }: Entry) => [id, ...ivs, cp].join('/')
 export const ivTotal = (ivs: IVs) => ivs[0] + ivs[1] + ivs[2]
-export const ivPercent = (ivs: IVs) => Number(((ivTotal(ivs) / 45) * 100).toFixed(1)) + '%'
+export const ivPercentValue = (ivs: IVs) => (ivTotal(ivs) / 45) * 100
+export const ivPercent = (ivs: IVs) => Number(ivPercentValue(ivs).toFixed(1)) + '%'
 export const formatPercentile = (p: number) =>
   (p > 99.9 && p < 100 ? '>99.9' : Number(p.toFixed(1))) + '%'
 

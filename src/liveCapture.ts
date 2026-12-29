@@ -153,16 +153,16 @@ export function watchAppraisals({ video, preview, crop, session, state, full, en
         state(finish() === 'full' ? 'full' : 'crop')
         return
       }
+      if (full?.()) {
+        state('full')
+        return
+      }
       const frame = ctx.getImageData(0, 0, preview.width, preview.height)
       const bars = measureBars(frame)
       if (!bars) {
         // Don't flush a partial animation on a single bad video frame.
         // A buffered image still has its idle timer if the stream stalls.
         state('waiting')
-        return
-      }
-      if (full?.()) {
-        state('full')
         return
       }
       const signature = { ...bars, ...textMasks(frame) }

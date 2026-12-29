@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { markCollectionLeaders } from '../src/collectionBest'
+import { collectionHighlight, markCollectionLeaders } from '../src/collectionBest'
 import { bestByLeague, compareFamily } from '../src/evolutions'
 import { formatPercentile, type Entry, type IVs } from '../src/rank'
 
@@ -15,6 +15,21 @@ function row(id: string, ivs: IVs, great: number, ultra: number, greatOverCap = 
 }
 
 const flags = (iv: boolean, great: boolean, ultra: boolean) => ({ iv, great, ultra })
+
+test('overall IV and either eligible league can independently trigger a green highlight', () => {
+  assert.equal(collectionHighlight(row('swampert', [13, 15, 15], 60, 80), true), 'Overall IV >95%')
+  assert.equal(collectionHighlight(row('swampert', [13, 15, 15], 99, 99, true, true), true), 'Overall IV >95%')
+  assert.equal(collectionHighlight(row('swampert', [0, 15, 15], 95.01, 70), true), 'League IV >95%')
+  assert.equal(collectionHighlight(row('swampert', [0, 15, 15], 70, 99), true), 'League IV >95%')
+  assert.equal(collectionHighlight(row('swampert', [12, 15, 15], 95, 95), true), undefined)
+  assert.equal(collectionHighlight(row('swampert', [0, 15, 15], 99, 90, true), true), undefined)
+})
+
+test('turning highlights off hides both overall and league indicators', () => {
+  const high = row('mudkip', [15, 15, 15], 100, 100)
+  assert.equal(collectionHighlight(high, true), 'Overall & league IV >95%')
+  assert.equal(collectionHighlight(high, false), undefined)
+})
 
 test('evolution stages compete for one leader per category and distinct regional lines stay separate', () => {
   const rows = [

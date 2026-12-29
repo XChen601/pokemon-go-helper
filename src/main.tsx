@@ -38,7 +38,7 @@ import { LiveScan } from './LiveScan'
 import type { ScanRecord } from './live'
 import { CaptureQueue } from './liveQueue'
 import { countSpeciesCopies, defaultSortDirection, sortCollection, type CollectionSort, type SortDirection } from './collectionSort'
-import { markCollectionLeaders } from './collectionBest'
+import { collectionHighlight, markCollectionLeaders } from './collectionBest'
 import { createCollectionSearch } from './collectionSearch'
 import { bestByLeague, bestPvPokeByLeague, compareFamily } from './evolutions'
 import { EvolutionTable } from './EvolutionTable'
@@ -94,6 +94,7 @@ function Collection({
   const [direction, setDirection] = useState<SortDirection>(() => defaultSortDirection('recent'))
   const [include, setInclude] = useState(true)
   const [starredOnly, setStarredOnly] = useState(false)
+  const [highlight, setHighlight] = useState(() => load<boolean>('rankdex.highlightHighIV', true))
   const [layout, setLayout] = useState<CollectionLayout>(() => {
     const saved = load<string>('rankdex.collectionView', 'list')
     return saved === 'grid' ? 'grid' : 'list'
@@ -101,13 +102,16 @@ function Collection({
   const [selecting, setSelecting] = useState(false)
   const [selected, setSelected] = useState<Set<string>>(() => new Set())
   const [confirmClear, setConfirmClear] = useState(false)
-  function changeLayout(next: CollectionLayout) {
-    setLayout(next)
+  function savePreference(key: string, value: CollectionLayout | boolean) {
     try {
-      localStorage.setItem('rankdex.collectionView', JSON.stringify(next))
+      localStorage.setItem(key, JSON.stringify(value))
     } catch {
       // Non-critical preference; keep in-memory choice if storage is unavailable.
     }
+  }
+  function changeLayout(next: CollectionLayout) {
+    setLayout(next)
+    savePreference('rankdex.collectionView', next)
   }
   const families = useMemo(
     () =>
@@ -125,8 +129,7 @@ function Collection({
         families.map((row) => {
           const ranks = bestByLeague(row.family, include)
           const pvpokeRanks = bestPvPokeByLeague(row.family, include)
-          const hasHighRank = ranks.some(({ result }) => !result.overCap && result.percentile > 95)
-          return { ...row, ranks, pvpokeRanks, hasHighRank }
+          return { ...row, ranks, pvpokeRanks }
         }),
       ),
     [families, include],
@@ -304,6 +307,17 @@ function Collection({
                 <input type="checkbox" checked={starredOnly} onChange={(e) => setStarredOnly(e.target.checked)} />
                 Starred only
               </label>
+              <label className="toggle">
+                <input
+                  type="checkbox"
+                  checked={highlight}
+                  onChange={(e) => {
+                    setHighlight(e.target.checked)
+                    savePreference('rankdex.highlightHighIV', e.target.checked)
+                  }}
+                />
+                Highlight IV &gt;95%
+              </label>
             </div>
             <div className="collection-actions">
               <button
@@ -340,12 +354,14 @@ function Collection({
       </p>
       {visible.length > 0 && layout === 'list' && (
         <div className="collection-list">
-          {visible.map(({ entry, key, pokemon, ranks, pvpokeRanks, family, leaders, hasHighRank }) => {
+          {visible.map((row) => {
+            const { entry, key, pokemon, ranks, pvpokeRanks, family, leaders } = row
+            const label = collectionHighlight(row, highlight)
             const checked = activeSelected.has(key)
             return (
               <div
                 className={
-                  'item' + (hasHighRank ? ' high-rank' : '') + (selecting ? ' selecting' : '') + (checked ? ' selected' : '')
+                  'item' + (label ? ' high-rank' : '') + (selecting ? ' selecting' : '') + (checked ? ' selected' : '')
                 }
                 key={key}
               >
@@ -377,7 +393,7 @@ function Collection({
                         {family.rows.length - 1} evolution{family.rows.length > 2 ? 's' : ''}
                       </span>
                     )}
-                    {hasHighRank && <span className="high-rank-label">League IV &gt;95%</span>}
+                    {label && <span className="high-rank-label">{label}</span>}
                   </div>
                   {ranks.map(({ result: r, pokemon: best }, i) => (
                     <div className="metric" key={r.cap}>
@@ -409,10 +425,12 @@ function Collection({
       )}
       {visible.length > 0 && layout === 'grid' && (
         <div className="collection-grid">
-          {visible.map(({ entry, key, pokemon, ranks, pvpokeRanks, family, leaders, hasHighRank }) => {
+          {visible.map((row) => {
+            const { entry, key, pokemon, ranks, pvpokeRanks, family, leaders } = row
+            const label = collectionHighlight(row, highlight)
             const checked = activeSelected.has(key)
             return (
-              <div className={'grid-card' + (hasHighRank ? ' high-rank' : '') + (checked ? ' selected' : '')} key={key}>
+              <div className={'grid-card' + (label ? ' high-rank' : '') + (checked ? ' selected' : '')} key={key}>
                 <button
                   type="button"
                   className="grid-card-content"
@@ -443,7 +461,7 @@ function Collection({
                         {family.rows.length - 1} evolution{family.rows.length > 2 ? 's' : ''}
                       </span>
                     )}
-                    {hasHighRank && <span className="high-rank-label">League IV &gt;95%</span>}
+                    {label && <span className="high-rank-label">{label}</span>}
                   </div>
                   <div className="grid-leagues">
                     {ranks.map(({ result: r, pokemon: best }, i) => {

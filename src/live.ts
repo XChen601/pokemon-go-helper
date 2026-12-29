@@ -134,7 +134,7 @@ function sameText(a: FrameSignature, b: FrameSignature) {
 
 function lostText(previous: FrameSignature, next: FrameSignature) {
   return (
-    ((previous.name && !next.name) || (previous.cp && !next.cp)) &&
+    ((!!previous.name && !next.name) || (!!previous.cp && !next.cp)) &&
     (!next.cp || sameInk(previous.cp, next.cp, true)) &&
     (!next.name || sameInk(previous.name, next.name))
   )
@@ -158,26 +158,31 @@ function stableFills(a: FrameSignature, b: FrameSignature, tolerance: number) {
 // The queue runs in order, so the most recent maxPending acceptances include
 // every outstanding job. Keep only their small masks, never the video pixels.
 export class ScanSession {
-  private recent: FrameSignature[] = []
+  private readonly recent: FrameSignature[] = []
+  private held?: FrameSignature
   private lastVerified = ''
   private lastReview = ''
 
   remember(frame: FrameSignature) {
+    this.held = frame
     this.recent.unshift(frame)
     if (this.recent.length > maxPending) this.recent.pop()
   }
 
   captured(frame: FrameSignature) {
-    return this.recent.some((prior, i) => {
-      if (!sameIVs(prior, frame)) return false
-      // Losing a region of the current screen isn't evidence of a swipe.
-      // A newly readable region, however, can improve a previous review.
-      return sameText(prior, frame) || (i === 0 && lostText(prior, frame))
-    })
+    // Backtracking can make any pending image the current screen. Keep the
+    // acceptance order intact so a revisit can't evict a pending capture.
+    const match = this.recent.find((prior) => sameIVs(prior, frame) && sameText(prior, frame))
+    if (match) {
+      this.held = match
+      return true
+    }
+    // A newly readable region can improve an earlier review.
+    return this.held && sameIVs(this.held, frame) && lostText(this.held, frame)
   }
 
   onlyBarsChanged(frame: FrameSignature) {
-    const previous = this.recent[0]
+    const previous = this.held
     return !!(previous?.cp && previous.name && (sameText(previous, frame) || lostText(previous, frame)))
   }
 
@@ -207,6 +212,8 @@ type Candidate<T> = {
   onlyBarsChanged: boolean
   best?: { image: T; contrast: number }
 }
+
+const settleMs = 150
 
 export class CaptureGate<T> {
   private candidate?: Candidate<T>
@@ -240,7 +247,9 @@ export class CaptureGate<T> {
       const gap = time - prior.last > 550
       const same = sameText(prior.frame, frame)
       const stable = sameIVs(prior.frame, frame) && stableFills(prior.frame, frame, 0.14)
-      if (!gap && stable && lostText(prior.frame, frame)) {
+      // An occlusion can coincide with a bar change. Wait for the next
+      // readable label to tell a resumed animation from an actual swipe.
+      if (!gap && (stable || time - prior.last < settleMs) && lostText(prior.frame, frame)) {
         return prior.best ? 'ready' : 'checking'
       }
       if (gap || !same || !stable || !nearTicks(frame)) {
@@ -255,7 +264,13 @@ export class CaptureGate<T> {
     if (!this.candidate) {
       if (this.session.captured(frame)) return 'captured'
       if (!nearTicks(frame)) return 'checking'
-      this.candidate = { frame, start: time, last: time, count: 1, onlyBarsChanged: this.session.onlyBarsChanged(frame) }
+      this.candidate = {
+        frame,
+        start: time,
+        last: time,
+        count: 1,
+        onlyBarsChanged: this.session.onlyBarsChanged(frame),
+      }
       return 'checking'
     }
     const current = this.candidate
@@ -266,8 +281,9 @@ export class CaptureGate<T> {
     const settled = current.count >= 3 && span >= 60
     // Wait for sustained evidence when only the bars change. During swipes
     // the old label sometimes persists while the next set of bars appears.
-    if (current.onlyBarsChanged && span < 150) return 'checking'
-    const pair = current.count === 2 && span >= 28 && frame.cp && frame.name &&
+    if (current.onlyBarsChanged && span < settleMs) return 'checking'
+    const pair =
+      current.count === 2 && span >= 28 && frame.cp && frame.name &&
       frame.fills && current.frame.fills && stableFills(current.frame, frame, 0.08)
     if (!settled && !pair) return current.best ? 'ready' : 'checking'
 
@@ -282,7 +298,7 @@ export class CaptureGate<T> {
     }
     // Give a held animation time to resume. A swipe can still submit the
     // buffered image immediately, even after just two good video frames.
-    if (settled && span >= 150) return this.commit()
+    if (settled && span >= settleMs) return this.commit()
     return 'ready'
   }
 }

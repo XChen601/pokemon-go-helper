@@ -247,6 +247,20 @@ test('a sustained IV change under the same name and CP is still eligible', () =>
   assert.deepEqual(jobs, [10, 11])
 })
 
+test('losing CP during a bar change waits for the label before choosing which readings to keep', () => {
+  for (const changed of [true, false]) {
+    const jobs: number[] = []
+    const gate = new CaptureGate<number>((job) => !!jobs.push(job))
+    const a = { ...frame, fills: [13, 15, 15] }
+    const b: FrameSignature = { ...a, ivs: [14, 15, 15], fills: [14, 15, 15], cp: changed ? mask(35) : a.cp }
+    for (const t of [0, 33, 66]) gate.observe(a, t, () => 13)
+    gate.observe({ ...b, cp: undefined }, 99, () => assert.fail())
+    for (const t of [132, 165]) gate.observe(b, t, () => 14)
+    gate.finish()
+    assert.deepEqual(jobs, changed ? [13, 14] : [14])
+  }
+})
+
 test('fast backtracking skips pending and recently completed scans before the queue increments', async () => {
   const counts: number[] = [], results: number[] = []
   let drained!: () => void

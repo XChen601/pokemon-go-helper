@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readBars, scan, textMasks } from '../src/scan'
-import { fullFrame } from '../src/live'
-import { watchAppraisals, type Capture, type ScanState } from '../src/liveCapture'
+import { measureBars, readBars, scan, textMasks } from '../src/scan'
+import { fullFrame, nearTicks } from '../src/live'
+import { reviewImage, watchAppraisals, type Capture, type ScanState } from '../src/liveCapture'
 import type { IVs } from '../src/rank'
 
 function appraisal(ivs: IVs, width = 600, height = 1200, empty = [226, 226, 228]) {
@@ -27,8 +27,11 @@ test('segmented bars include zero, dividers and perfect red bars', () => {
   for (let i = 0; i <= 15; i++) {
     const ivs: IVs = [i, 15 - i, 15]
     assert.deepEqual(readBars(appraisal(ivs, 360, 640)), ivs)
-    assert.deepEqual(readBars(appraisal(ivs, 450, 975)), ivs)
-    assert.deepEqual(readBars(appraisal(ivs, 900, 1950)), ivs)
+    for (const width of [450, 900]) {
+      const bars = measureBars(appraisal(ivs, width, width * 975 / 450))!
+      assert.deepEqual(bars.ivs, ivs)
+      assert.ok(nearTicks(bars))
+    }
   }
 })
 
@@ -64,7 +67,7 @@ test('live capture samples small frames and queues only confirmed full-size fram
     },
   } as unknown as HTMLVideoElement
   let ivs: IVs = [11, 15, 11]
-  let mismatch = true
+  let mismatch: IVs | undefined = [1, 2, 3]
   const widths: number[] = []
   function canvas() {
     const surface = {
@@ -76,7 +79,7 @@ test('live capture samples small frames and queues only confirmed full-size fram
         },
         getImageData(_x: number, _y: number, w: number, h: number) {
           widths.push(w)
-          return appraisal(w === 900 && mismatch ? [1, 2, 3] : ivs, w, h)
+          return appraisal(w === 900 && mismatch ? mismatch : ivs, w, h)
         },
       }),
       toDataURL: () => assert.fail('video sampling must not encode review images'),
@@ -93,34 +96,79 @@ test('live capture samples small frames and queues only confirmed full-size fram
     enqueue: (job) => !!jobs.push(job),
     error: (message) => assert.fail(message),
   })
-  const deliver = (i: number) => callback(0, { mediaTime: i / 30 } as VideoFrameCallbackMetadata)
-  for (const i of [0, 1, 2]) deliver(i)
+  let tick = 0
+  function deliver(count: number) {
+    for (let i = 0; i < count; i++) callback(0, { mediaTime: tick++ / 30 } as VideoFrameCallbackMetadata)
+  }
+  deliver(3)
   assert.deepEqual(widths, [450, 450, 450, 900])
   assert.deepEqual(states, ['checking', 'checking', 'checking'])
   assert.equal(jobs.length, 0)
-  mismatch = false
-  for (const i of [3, 4, 5, 6, 7]) deliver(i)
+  // Rounds to the same 11 as the detection frame, but still between ticks.
+  mismatch = [11.4, 15, 11]
+  deliver(3)
+  assert.deepEqual(widths.slice(4), [450, 450, 450, 900])
+  assert.deepEqual(states.slice(3), ['checking', 'checking', 'checking'])
+  mismatch = undefined
+  deliver(5)
   assert.equal(jobs.length, 0)
-  deliver(8)
+  deliver(1)
   assert.equal(jobs.length, 1)
   assert.equal(jobs[0].frame.width, 900)
   assert.equal(jobs[0].frame.height, 1950)
   ivs = [13, 11, 15]
-  for (const i of [9, 10, 11]) deliver(i)
+  deliver(3)
   assert.equal(jobs.length, 1)
   assert.equal(states.at(-1), 'ready')
   track.dispatchEvent(new Event('mute'))
   assert.deepEqual(jobs.map((job) => job.ivs), [[11, 15, 11], [13, 11, 15]])
-  assert.deepEqual(widths.slice(4), [450, 450, 450, 900, 450, 450, 450, 450, 450, 450, 900])
+  assert.deepEqual(widths.slice(8), [450, 450, 450, 900, 450, 450, 450, 450, 450, 450, 900])
   assert.equal(states.at(-1), 'muted')
   ivs = [0, 15, 14]
-  for (const i of [12, 13, 14]) deliver(i)
+  deliver(3)
   assert.equal(jobs.length, 2)
   stop()
   stop()
   assert.equal(jobs.length, 3)
   assert.deepEqual(jobs[2].ivs, [0, 15, 14])
   assert.equal(cancelled, requested)
+})
+
+test('review preview is built from the queued image even after the live canvas changes', (t) => {
+  const captured = { width: 900, height: 1950 } as ImageData
+  let source: ImageData | undefined
+  function canvas() {
+    const surface = {
+      width: 0, height: 0,
+      getContext: () => ({
+        putImageData: (image: ImageData) => { source = image },
+        drawImage: (from: HTMLCanvasElement) => {
+          assert.equal(from.width, captured.width)
+          assert.equal(from.height, captured.height)
+        },
+      }),
+      toDataURL: (format: string) => format + '/' + surface.width,
+    }
+    return surface
+  }
+  Object.defineProperty(globalThis, 'document', { configurable: true, value: { createElement: canvas } })
+  t.after(() => Reflect.deleteProperty(globalThis, 'document'))
+  assert.equal(reviewImage(captured), 'image/jpeg/225')
+  assert.equal(source, captured)
+})
+
+test('a softer CP mask with identical pixels skips the second OCR attempt', async () => {
+  const image = appraisal([11, 15, 11])
+  image.data.fill(0, 0, 600 * 150 * 4)
+  for (let y = 65; y < 99; y++) image.data.fill(255, (y * 600 + 275) * 4, (y * 600 + 330) * 4)
+  let attempts = 0
+  const result = await scan(image, async (_, digits) => {
+    if (!digits) return 'This Skarmory was caught'
+    attempts++
+    return '9999'
+  })
+  assert.equal(attempts, 1)
+  assert.equal(result.review, true)
 })
 
 test('pale AirDroid tracks retain their full length, including zero and low IVs', () => {
