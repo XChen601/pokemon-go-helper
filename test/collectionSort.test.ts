@@ -2,11 +2,11 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { countSpeciesCopies, defaultSortDirection, sortCollection } from '../src/collectionSort'
 import { bestByLeague, bestPvPokeByLeague, compareFamily } from '../src/evolutions'
-import { byId, type Entry } from '../src/rank'
+import { byId, type Entry, type IVs } from '../src/rank'
 
 function row(name: string, great: number, ultra: number, cp?: number, greatOverCap = false, ultraOverCap = false) {
   return {
-    entry: { id: name, cp },
+    entry: { id: name, cp, ivs: [0, 0, 0] as IVs },
     pokemon: { name },
     ranks: [
       { result: { percentile: great, overCap: greatOverCap } },
@@ -80,6 +80,19 @@ test('CP sorts numerically in either direction with missing CP last', () => {
   assert.deepEqual(names(items), ['Eevee', 'Pikachu', 'Zubat', 'Abra', 'Squirtle', 'Ditto'])
 })
 
+test('overall IV sorts by total stats regardless of league eligibility and keeps ties in saved order', () => {
+  const first = row('Pikachu', 90, 80)
+  first.entry.ivs = [0, 15, 15]
+  const perfect = row('Dragonite', 10, 20, 3000, true, true)
+  perfect.entry.ivs = [15, 15, 15]
+  const lowest = row('Abra', 100, 100)
+  const tied = row('Zubat', 50, 60)
+  tied.entry.ivs = [15, 5, 10]
+  const items = [first, perfect, lowest, tied]
+  assert.deepEqual(sortCollection(items, 'iv', 'desc'), [perfect, first, tied, lowest])
+  assert.deepEqual(sortCollection(items, 'iv', 'asc'), [lowest, first, tied, perfect])
+})
+
 test('species copies group entries by count in both directions, with alphabetical group ties', () => {
   const items = [
     row('Eevee', 90, 40, 500),
@@ -113,7 +126,9 @@ test('species copy counts use saved form IDs and the whole collection, not just 
 })
 
 function stage(id: string, cp = 100) {
-  return { ...row(byId.get(id)!.name, 50, 50, cp), entry: { id, cp } }
+  const item = row(byId.get(id)!.name, 50, 50, cp)
+  item.entry.id = id
+  return item
 }
 
 test('including evolutions counts saved base, intermediate, and final stages together', () => {
@@ -161,7 +176,7 @@ test('over-cap entries stay last for the chosen league in both directions', () =
 
 test('equal sort values keep their saved order and empty collections are supported', () => {
   const tied = [row('Pikachu', 50, 60), row('Pikachu', 50, 60)]
-  for (const sort of ['name', 'cp', 'copies', 'great', 'ultra'] as const) {
+  for (const sort of ['name', 'cp', 'iv', 'copies', 'great', 'ultra'] as const) {
     for (const direction of ['asc', 'desc'] as const) {
       assert.equal(sortCollection(tied, sort, direction)[0], tied[0])
       assert.deepEqual(sortCollection([], sort, direction), [])
@@ -173,6 +188,7 @@ test('each sort criterion keeps its existing default direction', () => {
   assert.equal(defaultSortDirection('recent'), 'desc')
   assert.equal(defaultSortDirection('name'), 'asc')
   assert.equal(defaultSortDirection('cp'), 'desc')
+  assert.equal(defaultSortDirection('iv'), 'desc')
   assert.equal(defaultSortDirection('copies'), 'desc')
   assert.equal(defaultSortDirection('great'), 'desc')
   assert.equal(defaultSortDirection('ultra'), 'desc')

@@ -22,11 +22,11 @@ export class CaptureQueue {
     return this.size >= maxPending
   }
 
-  enqueue(capture: Capture, complete: (read: Reading, preview: string) => void) {
+  enqueue(capture: Capture, complete: (read: Reading) => void) {
     if (this.full) return false
     this.progress(++this.size)
     const run = async () => {
-      const { frame, ivs, preview } = capture
+      const { frame, ivs } = capture
       let read: Reading
       try {
         read = await this.read(frame, ivs)
@@ -34,7 +34,7 @@ export class CaptureQueue {
         read = { id: '', ivs, review: true }
       }
       try {
-        complete(read, preview)
+        complete(read)
       } finally {
         this.progress(--this.size)
       }

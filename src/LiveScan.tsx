@@ -38,12 +38,13 @@ import {
 import { bestByLeague, compareFamily } from './evolutions'
 import { Dialog, Editor } from './Dialogs'
 import { LeagueBadge, Portrait } from './Artwork'
-import { reviewReason, upsertRecord, type Crop, type ScanRecord } from './live'
+import { ScanSession, upsertRecord, type Crop, type ScanRecord } from './live'
 import type { CaptureQueue } from './liveQueue'
 import {
   captureError,
   captureWindow,
   type Capture,
+  reviewImage,
   stopCapture,
   watchAppraisals,
   type ScanState,
@@ -235,7 +236,7 @@ export function LiveScan({
   const preview = useRef<HTMLCanvasElement>(null)
   const connection = useRef<MediaStream | null>(null)
   const generation = useRef(0)
-  const session = useRef({ lastSeen: '' })
+  const session = useRef(new ScanSession())
   const waiting = records.filter((r) => r.status === 'review')
   const saved = records.filter((r) => r.status === 'saved').length
   const repeats = records.filter((r) => r.status === 'duplicate' || r.repeated).length
@@ -253,7 +254,7 @@ export function LiveScan({
     setPicking(false)
     setCrop(null)
     setState('muted')
-    session.current = { lastSeen: '' }
+    session.current = new ScanSession()
   }
 
   useEffect(() => {
@@ -314,30 +315,12 @@ export function LiveScan({
     }
   }, [stream])
 
-  function record(item: ScanRecord) {
-    setLast(item)
-    setRecords((all) => upsertRecord(all, item))
-  }
-  const onCapture = useEffectEvent((capture: Capture, source: { lastSeen: string }) => {
-    return queue.enqueue(capture, (read, preview) => {
-      const entry = { id: read.id, ivs: read.ivs, cp: read.cp }
-      const key = entryKey(entry)
-      const reason = reviewReason(read)
-      // Pausing or reviewing a scan restarts sampling on the same appraisal.
-      // Don't put a dismissed or corrected reading straight back in the queue.
-      const signature = key + '/' + (reason ?? '')
-      if (source.lastSeen === signature) return
-      source.lastSeen = signature
-      const status = reason ? 'review' : save(entry)
-      if (status === 'review') {
-        record({
-          entry,
-          key,
-          status,
-          reason: reason ?? 'Browser storage unavailable',
-          preview,
-        })
-      } else record({ entry, key, status })
+  const onCapture = useEffectEvent((capture: Capture, source: ScanSession) => {
+    return queue.enqueue(capture, (read) => {
+      const item = source.result(read, save, () => reviewImage(capture.frame))
+      if (!item) return
+      setLast(item)
+      setRecords((all) => upsertRecord(all, item))
     })
   })
 
@@ -350,6 +333,7 @@ export function LiveScan({
       video: video.current!,
       preview: preview.current!,
       crop,
+      session: source,
       state: setState,
       full: () => queue.full,
       enqueue: (capture) => onCapture(capture, source),

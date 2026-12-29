@@ -219,6 +219,7 @@ function Collection({
             <option value="recent">Date saved</option>
             <option value="name">Name</option>
             <option value="cp">CP</option>
+            <option value="iv">Overall IV %</option>
             <option value="copies">Species copies</option>
             <option value="great">Great League percentile</option>
             <option value="ultra">Ultra League percentile</option>

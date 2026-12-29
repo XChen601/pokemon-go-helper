@@ -114,11 +114,21 @@ function mask(img: Pixels, x1: number, x2: number, y1: number, y2: number, test:
   const width = Math.round(x2 * img.width) - left,
     height = Math.min(img.height, Math.round(y2)) - top
   const data = new Uint8ClampedArray(width * height)
-  for (let i = 0; i < data.length; i++) {
-    const p = 4 * ((top + Math.floor(i / width)) * img.width + left + (i % width))
-    data[i] = test(img.data[p], img.data[p + 1], img.data[p + 2]) ? 0 : 255
+  for (let y = 0; y < height; y++) {
+    let p = 4 * ((top + y) * img.width + left)
+    for (let x = 0; x < width; x++, p += 4) {
+      data[y * width + x] = test(img.data[p], img.data[p + 1], img.data[p + 2]) ? 0 : 255
+    }
   }
   return { data, width, height, left, top }
+}
+
+export function equalMasks(a: Mask, b: Mask) {
+  if (a.width !== b.width || a.height !== b.height) return false
+  for (let i = 0; i < a.data.length; i++) {
+    if (a.data[i] !== b.data[i]) return false
+  }
+  return true
 }
 
 const white: Test = (r, g, b) => r > 230 && g > 230 && b > 230
@@ -245,7 +255,7 @@ export async function scan(img: Pixels, recognize: Recognize, ivs = readBars(img
     // accept a second reading if it agrees with a possible species level.
     if (candidates.length && !matching.length) {
       const softer = findCP(img, (r, g, b) => r > 200 && g > 200 && b > 200)
-      if (softer) {
+      if (softer && (!digits || !equalMasks(digits, softer))) {
         const retry = Number((await recognize(softer, true)).replace(/\D/g, ''))
         matching = candidates.filter((p) => currentLevel(p, { ivs, cp: retry }) !== undefined)
         if (matching.length) cp = retry

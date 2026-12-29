@@ -1,11 +1,11 @@
 import { evolutionFamilyId } from './evolutions'
-import { byId, type Entry, type Result } from './rank'
+import { byId, ivTotal, type Entry, type Result } from './rank'
 
-export type CollectionSort = 'recent' | 'name' | 'cp' | 'copies' | 'great' | 'ultra' | 'pvpokeGreat' | 'pvpokeUltra'
+export type CollectionSort = 'recent' | 'name' | 'cp' | 'iv' | 'copies' | 'great' | 'ultra' | 'pvpokeGreat' | 'pvpokeUltra'
 export type SortDirection = 'asc' | 'desc'
 
 type SortableRow = {
-  entry: Pick<Entry, 'id' | 'cp'>
+  entry: Entry
   pokemon: { name: string }
   ranks: { result: Pick<Result, 'percentile' | 'overCap'> }[]
   pvpokeRanks: readonly ({ rank: number } | undefined)[]
@@ -58,6 +58,10 @@ export function sortCollection<T extends SortableRow>(
       if (!second) return -1
       return order * (first - second)
     })
+  }
+
+  if (sort === 'iv') {
+    return sorted.sort((a, b) => order * (ivTotal(a.entry.ivs) - ivTotal(b.entry.ivs)))
   }
 
   if (sort === 'copies') {

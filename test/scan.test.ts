@@ -79,7 +79,7 @@ test('live capture samples small frames and queues only confirmed full-size fram
           return appraisal(w === 900 && mismatch ? [1, 2, 3] : ivs, w, h)
         },
       }),
-      toDataURL: () => 'preview',
+      toDataURL: () => assert.fail('video sampling must not encode review images'),
     }
     return surface as unknown as HTMLCanvasElement
   }
@@ -99,20 +99,22 @@ test('live capture samples small frames and queues only confirmed full-size fram
   assert.deepEqual(states, ['checking', 'checking', 'checking'])
   assert.equal(jobs.length, 0)
   mismatch = false
-  for (const i of [3, 4, 5, 6]) deliver(i)
+  for (const i of [3, 4, 5, 6, 7]) deliver(i)
+  assert.equal(jobs.length, 0)
+  deliver(8)
   assert.equal(jobs.length, 1)
   assert.equal(jobs[0].frame.width, 900)
   assert.equal(jobs[0].frame.height, 1950)
   ivs = [13, 11, 15]
-  for (const i of [7, 8, 9]) deliver(i)
+  for (const i of [9, 10, 11]) deliver(i)
   assert.equal(jobs.length, 1)
   assert.equal(states.at(-1), 'ready')
   track.dispatchEvent(new Event('mute'))
   assert.deepEqual(jobs.map((job) => job.ivs), [[11, 15, 11], [13, 11, 15]])
-  assert.deepEqual(widths.slice(4), [450, 450, 450, 900, 450, 450, 450, 450, 900])
+  assert.deepEqual(widths.slice(4), [450, 450, 450, 900, 450, 450, 450, 450, 450, 450, 900])
   assert.equal(states.at(-1), 'muted')
   ivs = [0, 15, 14]
-  for (const i of [10, 11, 12]) deliver(i)
+  for (const i of [12, 13, 14]) deliver(i)
   assert.equal(jobs.length, 2)
   stop()
   stop()

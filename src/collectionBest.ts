@@ -1,5 +1,5 @@
 import { evolutionFamilyId } from './evolutions'
-import type { Entry, Result } from './rank'
+import { ivTotal, type Entry, type Result } from './rank'
 
 type RankedRow = {
   entry: Entry
@@ -13,7 +13,7 @@ type Winner = { score: number; index: number }
 function scores({ entry, ranks }: RankedRow) {
   return {
     // Comparing the IV sum avoids rounding the displayed percentage.
-    iv: entry.ivs.reduce((sum, iv) => sum + iv, 0),
+    iv: ivTotal(entry.ivs),
     great: ranks[0].result.overCap ? -Infinity : ranks[0].result.percentile,
     ultra: ranks[1].result.overCap ? -Infinity : ranks[1].result.percentile,
   }

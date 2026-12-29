@@ -1,5 +1,5 @@
-import { fullFrame, isPortrait, CaptureGate, type Crop } from './live'
-import { measureBars, readBars, scanWidth, textMasks } from './scan'
+import { fullFrame, isPortrait, CaptureGate, nearTicks, type Crop, type ScanSession } from './live'
+import { measureBars, scanWidth, textMasks } from './scan'
 import { phoneSnapshot, warmOCR } from './ocr'
 import type { IVs } from './rank'
 
@@ -41,7 +41,12 @@ function sizeCanvas(canvas: HTMLCanvasElement, width: number, height: number) {
 
 // Keep only a small in-memory reference for entries that need correction.
 // Skip the phone status bar and bottom dialogue on ordinary screenshots.
-function reviewImage(preview: HTMLCanvasElement) {
+export function reviewImage(frame: ImageData) {
+  // The snapshot canvas is reused while OCR runs. Reconstruct only the
+  // specific frame that needs review, after the result is known.
+  const preview = document.createElement('canvas')
+  sizeCanvas(preview, frame.width, frame.height)
+  preview.getContext('2d')!.putImageData(frame, 0, 0)
   const small = document.createElement('canvas')
   small.width = 225
   small.height = Math.round((preview.height * 0.8 * small.width) / preview.width)
@@ -62,12 +67,13 @@ function reviewImage(preview: HTMLCanvasElement) {
 }
 
 export type ScanState = 'waiting' | 'checking' | 'ready' | 'crop' | 'captured' | 'muted' | 'full'
-export type Capture = { frame: ImageData; ivs: IVs; preview: string }
+export type Capture = { frame: ImageData; ivs: IVs }
 
 type Options = {
   video: HTMLVideoElement
   preview: HTMLCanvasElement
   crop: Crop | null
+  session?: ScanSession
   state: (state: ScanState) => void
   full?: () => boolean
   enqueue: (capture: Capture) => boolean
@@ -96,12 +102,12 @@ export function watchVideoFrames(video: HTMLVideoElement, sample: (time: number)
   return () => window.clearInterval(timer)
 }
 
-export function watchAppraisals({ video, preview, crop, state, full, enqueue, error }: Options) {
+export function watchAppraisals({ video, preview, crop, session, state, full, enqueue, error }: Options) {
   const probe = document.createElement('canvas')
   const ctx = preview.getContext('2d', { willReadFrequently: true })!
   const snapshot = document.createElement('canvas')
   const snapshotCtx = snapshot.getContext('2d', { willReadFrequently: true })!
-  const gate = new CaptureGate(enqueue)
+  const gate = new CaptureGate(enqueue, session)
   let idle: ReturnType<typeof setTimeout> | undefined
   const track = (video.srcObject as MediaStream | null)?.getVideoTracks()[0]
   let resolution = '',
@@ -150,7 +156,9 @@ export function watchAppraisals({ video, preview, crop, state, full, enqueue, er
       const frame = ctx.getImageData(0, 0, preview.width, preview.height)
       const bars = measureBars(frame)
       if (!bars) {
-        state(finish() === 'full' ? 'full' : 'waiting')
+        // Don't flush a partial animation on a single bad video frame.
+        // A buffered image still has its idle timer if the stream stalls.
+        state('waiting')
         return
       }
       if (full?.()) {
@@ -164,9 +172,9 @@ export function watchAppraisals({ video, preview, crop, state, full, enqueue, er
         // Never upscale the small detection canvas or queue its moving pixels.
         draw(snapshotCtx, scanWidth)
         const pixels = snapshotCtx.getImageData(0, 0, snapshot.width, snapshot.height)
-        const confirmed = readBars(pixels)
-        if (!confirmed || confirmed.some((v, i) => v !== bars.ivs[i])) return
-        return { frame: pixels, ivs: confirmed, preview: reviewImage(snapshot) }
+        const confirmed = measureBars(pixels)
+        if (!confirmed || !nearTicks(confirmed) || confirmed.ivs.some((v, i) => v !== bars.ivs[i])) return
+        return { frame: pixels, ivs: confirmed.ivs }
       })
       clearTimeout(idle)
       idle = status === 'ready' ? setTimeout(() => state(gate.commit()), 120) : undefined
