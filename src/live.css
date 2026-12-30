@@ -1,5 +1,5 @@
 .live-grid:not([hidden]) { display:grid; grid-template-columns:minmax(0,.82fr) minmax(0,1fr); gap:24px }
-.card.viewfinder { min-height:520px; padding:17px 19px; display:grid; grid-template-rows:32px 1fr 32px; gap:13px; justify-items:center; align-items:center; background:#151e35; color:white; position:relative; overflow:hidden }
+.card.viewfinder { min-height:520px; padding:17px 19px; display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:32px 1fr 32px; gap:13px; justify-items:center; align-items:center; background:#151e35; color:white; position:relative; overflow:hidden }
 .viewfinder::before { content:''; position:absolute; inset:0; background:radial-gradient(#a1aed92a 1px, transparent 1.25px) center/17px 17px, radial-gradient(ellipse at center,#443d71,transparent 68%); pointer-events:none }
 .viewfinder>* { position:relative }
 .view-top,.signal,.view-top button,.view-hint,.latest-top,.live-pokemon,.scan-badge,.auto-note,.scan-row,.review-proof { display:flex; align-items:center }
@@ -15,6 +15,11 @@
 .view-hint.full { background:#533a2d; color:#ffda99 }
 .tallies .busy,.tallies .busy b { color:#6250c7 }
 .video-preview { max-width:100%; height:clamp(350px,51vh,520px); object-fit:contain; min-width:0 }
+.recording-guide { margin:9px 0 23px }
+.recording-progress { width:100%; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px 14px; color:#e1e6fa; font-size:13px; font-variant-numeric:tabular-nums }
+.recording-progress span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.recording-progress progress { grid-column:1/-1; width:100%; height:7px; accent-color:#4addae }
+.video-done { background:#e2f7ed; color:#136547 }
 .standby { padding:18px; position:relative }
 .standby::before,.standby::after { content:''; position:absolute; inset:0; border-radius:24px; border:3px solid #efedffbe; clip-path:polygon(0 0,17% 0,17% 15%,0 15%,0 85%,17% 85%,17% 100%,0 100%) }
 .standby::after { transform:rotate(180deg) }
@@ -107,6 +112,9 @@
   .standby {zoom:.65}
   .auto-note {padding:12px 13px}
   .live-intro .actions {display:flex}
+  .entry-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .entry-actions .primary {grid-column:1/-1}
+  .recording-progress {margin-top:10px}
   .latest-top h2 {font-size:18px}
   .session,.scan-guide,.scan-history,.crop-card {padding:17px}
   .latest-top .toggle {font-size:12px}
@@ -119,6 +127,7 @@
   .crop-controls label {justify-content:space-between}
 }
 @media(max-width:395px){
+  .live-intro .actions {flex-wrap:wrap}
   .tallies div {font-size:11px}
   nav svg {display:none}
   .meta strong {font-size:13px}

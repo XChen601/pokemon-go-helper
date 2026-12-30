@@ -337,7 +337,18 @@ export function Help() {
         English names work best. Check the form, CP and bars after scanning. Use the pencil to fix a nickname
         or a missed value.
       </p>
-      <h3>Scan a mirrored phone</h3>
+        <h3>Scan a video</h3>
+        <p>
+          Record your phone in portrait while swiping through Appraise. Keep the name, CP and all three
+          bars visible. Let the bars settle before each swipe. Choose <b>Upload video</b> or drop the
+          recording on IV Checker or Collection.
+        </p>
+        <p>
+          Verified Pokémon save automatically. Keep Live scan open until the video finishes and Processing
+          reaches zero. Use Scan history to check or correct uncertain readings. Stop scan or leave this
+          page to end playback. Captured appraisals will finish processing.
+        </p>
+        <h3>Scan a mirrored phone</h3>
       <p>
         On a desktop, choose Live scan and share your AirDroid Cast tab or mirror window. Show the full
         portrait screen. Use Adjust crop to remove borders. Swipe when you see <b>Captured</b>. RankDex looks
@@ -370,7 +381,7 @@ export function Help() {
       </p>
       <h3>Where does my data go?</h3>
       <p>
-        RankDex checks screenshots and shared frames locally. Small previews for uncertain scans stay in
+          RankDex checks screenshots, video files and shared frames locally. Small previews for uncertain scans stay in
         memory until resolved or reloaded. Saved entries in this browser contain only the species, CP and IVs.
         Illustrations can load from the PokeAPI sprites repository.
       </p>

@@ -109,7 +109,8 @@ export function watchAppraisals({ video, preview, crop, session, state, full, en
   const snapshotCtx = snapshot.getContext('2d', { willReadFrequently: true })!
   const gate = new CaptureGate(enqueue, session)
   let idle: ReturnType<typeof setTimeout> | undefined
-  const track = (video.srcObject as MediaStream | null)?.getVideoTracks()[0]
+  const stream = video.srcObject as MediaStream | null
+  const track = stream?.getVideoTracks()[0]
   let resolution = '',
     area = fullFrame,
     sampleAgainAt = 0
@@ -128,7 +129,8 @@ export function watchAppraisals({ video, preview, crop, session, state, full, en
     try {
       const w = video.videoWidth,
         h = video.videoHeight
-      if (!w || !h || video.readyState < 2 || !track || track.muted || track.readyState === 'ended') {
+      // Local recordings have a blob URL instead of a shared MediaStream.
+      if (!w || !h || video.readyState < 2 || (stream && (!track || track.muted || track.readyState === 'ended'))) {
         muted()
         return
       }

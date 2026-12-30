@@ -15,6 +15,7 @@ import {
   CircleAlert,
   CopyCheck,
   Crop as CropIcon,
+  FileVideo,
   LoaderCircle,
   Pause,
   Play,
@@ -39,7 +40,8 @@ import { bestByLeague, compareFamily } from './evolutions'
 import { Dialog, Editor } from './Dialogs'
 import { LeagueBadge, Portrait } from './Artwork'
 import { ScanSession, upsertRecord, type Crop, type ScanRecord } from './live'
-import type { CaptureQueue } from './liveQueue'
+import { maxPending, type CaptureQueue } from './liveQueue'
+import { openRecording, videoTime, type Playback } from './recording'
 import {
   captureError,
   captureWindow,
@@ -63,6 +65,43 @@ const hints: Record<ScanState, string> = {
   full: 'Queue full. Hold this Pokémon a moment.',
 }
 
+const videoHints: Record<ScanState, string> = {
+  ...hints,
+  muted: 'Opening recording…',
+  waiting: 'Looking for appraisal bars…',
+  ready: 'Frame buffered',
+  captured: 'Appraisal captured',
+  full: 'Waiting for recognition…',
+}
+
+export function VideoUpload({ select, disabled }: { select: (file: File) => void; disabled?: boolean }) {
+  const input = useRef<HTMLInputElement>(null)
+  return (
+    <>
+      <button
+        className="button secondary"
+        disabled={disabled}
+        title="Scan a recording and automatically save verified Pokémon"
+        onClick={() => input.current?.click()}
+      >
+        <FileVideo /> Upload video
+      </button>
+      <input
+        hidden
+        ref={input}
+        type="file"
+        aria-label="Appraisal video"
+        accept="video/*,.mp4,.mov,.m4v,.webm"
+        onChange={(e) => {
+          const file = e.target.files?.[0]
+          e.target.value = ''
+          if (file) select(file)
+        }}
+      />
+    </>
+  )
+}
+
 function Status({ item }: { item: ScanRecord }) {
   const Mark = Icon[item.status]
   return (
@@ -76,7 +115,12 @@ function Status({ item }: { item: ScanRecord }) {
 function ScanGuide() {
   return (
     <section className="card scan-guide">
-      <h2>Connect your phone</h2>
+      <h2>Scan a recording</h2>
+      <p className="recording-guide">
+        Record the full portrait screen in Appraise. Let each set of bars settle before swiping.
+        Choose <b>Upload video</b> to scan the recording on this device.
+      </p>
+      <h2>Or connect your phone</h2>
       <ol>
         <li>
           <h3>Mirror your phone to this computer</h3>
@@ -133,6 +177,9 @@ function Standby() {
 }
 
 type Props = {
+  recording?: File
+  uploadVideo: (file: File) => void
+  closeVideo: () => void
   max: MaxLevel
   records: ScanRecord[]
   setRecords: Dispatch<SetStateAction<ScanRecord[]>>
@@ -211,6 +258,9 @@ function Latest({
 }
 
 export function LiveScan({
+  recording,
+  uploadVideo,
+  closeVideo,
   max,
   records,
   setRecords,
@@ -230,22 +280,29 @@ export function LiveScan({
   const [crop, setCrop] = useState<Crop | null>(null)
   const [error, setError] = useState('')
   const [state, setState] = useState<ScanState>('muted')
+  const [playback, setPlayback] = useState<Playback>({ elapsed: 0 })
+  const [finished, setFinished] = useState(false)
+  const [capturedVideo, setCapturedVideo] = useState(false)
   const [review, setReview] = useState<ScanRecord>()
   const [onlyReview, setOnlyReview] = useState(false)
   const video = useRef<HTMLVideoElement>(null)
   const preview = useRef<HTMLCanvasElement>(null)
   const connection = useRef<MediaStream | null>(null)
+  const player = useRef<ReturnType<typeof openRecording> | null>(null)
   const generation = useRef(0)
   const session = useRef(new ScanSession())
   const waiting = records.filter((r) => r.status === 'review')
   const saved = records.filter((r) => r.status === 'saved').length
   const repeats = records.filter((r) => r.status === 'duplicate' || r.repeated).length
-  const disabled = paused || blocked || !!review || adjusting
+  const active = !!(stream || recording)
+  const catchingUp = !!recording && processing >= maxPending
+  const disabled = paused || blocked || !!review || adjusting || catchingUp
   const supported = !!navigator.mediaDevices?.getDisplayMedia
   const current = last ?? records[0]
 
   function stop() {
     generation.current++
+    if (recording) closeVideo()
     if (connection.current) stopCapture(connection.current)
     connection.current = null
     setStream(null)
@@ -257,10 +314,11 @@ export function LiveScan({
     session.current = new ScanSession()
   }
 
+  const onPageHide = useEffectEvent(stop)
   useEffect(() => {
-    window.addEventListener('pagehide', stop)
+    window.addEventListener('pagehide', onPageHide)
     return () => {
-      window.removeEventListener('pagehide', stop)
+      window.removeEventListener('pagehide', onPageHide)
       generation.current++
       if (connection.current) stopCapture(connection.current)
       connection.current = null
@@ -270,6 +328,7 @@ export function LiveScan({
   async function connect() {
     const token = ++generation.current
     setError('')
+    setFinished(false)
     setPicking(true)
     try {
       const next = await captureWindow()
@@ -315,6 +374,25 @@ export function LiveScan({
     }
   }, [stream])
 
+  const finishVideo = useEffectEvent((message?: string) => {
+    stop()
+    if (message) setError(message)
+    else setFinished(true)
+  })
+
+  useEffect(() => {
+    if (!recording) return
+    setFinished(false)
+    setCapturedVideo(false)
+    setError('')
+    setPlayback({ elapsed: 0 })
+    player.current = openRecording(video.current!, recording, setPlayback, finishVideo)
+    return () => {
+      player.current?.dispose()
+      player.current = null
+    }
+  }, [recording])
+
   const onCapture = useEffectEvent((capture: Capture, source: ScanSession) => {
     return queue.enqueue(capture, (read) => {
       const item = source.result(read, save, () => reviewImage(capture.frame))
@@ -325,7 +403,7 @@ export function LiveScan({
   })
 
   useEffect(() => {
-    if (!stream || disabled) return
+    if ((!stream && !recording) || disabled) return
     // Cleanup can submit the last buffered frame after Stop has cleared
     // connection.current. Keep that result associated with its own session.
     const source = session.current
@@ -336,13 +414,22 @@ export function LiveScan({
       session: source,
       state: setState,
       full: () => queue.full,
-      enqueue: (capture) => onCapture(capture, source),
+      enqueue: (capture) => {
+        const accepted = onCapture(capture, source)
+        if (recording && accepted) setCapturedVideo(true)
+        return accepted
+      },
       error: (message) => {
         stop()
         setError(message)
       },
     })
-  }, [stream, disabled, crop, queue])
+  }, [stream, recording, disabled, crop, queue])
+
+  // Attach the frame observer before playing, including after a pause.
+  useEffect(() => {
+    player.current?.setPaused(disabled)
+  }, [recording, disabled])
 
   function resolve(item: ScanRecord, entry?: Entry) {
     if (entry) {
@@ -363,15 +450,28 @@ export function LiveScan({
     setReview(undefined)
   }
 
+  function scanHint() {
+    if (!active) return 'Choose a recording or share your screen'
+    if (recording) {
+      if (paused) return 'Video paused'
+      return videoHints[catchingUp ? 'full' : state]
+    }
+    return disabled ? 'Scanning paused. Mirror still shared.' : hints[state]
+  }
+
   return (
     <>
       <div className="intro live-intro">
         <div>
-          <h1>Live scan</h1>
-          <p>Swipe through appraisals to check IVs and save Pokémon automatically.</p>
+          <h1>{recording ? 'Video scan' : 'Live scan'}</h1>
+          <p>
+            {recording
+              ? 'Keep this page open. Verified appraisals save to your collection automatically.'
+              : 'Scan a recording or mirror your phone to save Pokémon automatically.'}
+          </p>
         </div>
         <div className="actions">
-          {stream ? (
+          {active ? (
             <>
               <button className="button secondary" disabled={adjusting} onClick={() => setPaused((p) => !p)}>
                 {paused ? (
@@ -388,35 +488,45 @@ export function LiveScan({
               </button>
               <button className="button primary" onClick={stop}>
                 <Square fill="currentColor" />
-                Stop sharing
+                {recording ? 'Stop scan' : 'Stop sharing'}
               </button>
             </>
           ) : (
-            <button className="button primary" disabled={!supported || picking} onClick={connect}>
-              {picking ? (
-                <>
-                  <LoaderCircle className="spinner" />
-                  Choosing source…
-                </>
-              ) : (
-                <>
-                  <ScreenShare />
-                  Share tab or window
-                </>
-              )}
-            </button>
+            <>
+              <VideoUpload select={uploadVideo} disabled={picking} />
+              <button className="button primary" disabled={!supported || picking} onClick={connect}>
+                {picking ? (
+                  <>
+                    <LoaderCircle className="spinner" />
+                    Choosing source…
+                  </>
+                ) : (
+                  <>
+                    <ScreenShare />
+                    Share tab or window
+                  </>
+                )}
+              </button>
+            </>
           )}
         </div>
       </div>
-      {(!supported || error) && (
+      {(error || (!supported && !active && !finished)) && (
         <p className="notice" role="alert">
-          {!supported
-            ? 'Screen sharing is unavailable here. Open RankDex in desktop Chrome or Edge on localhost or HTTPS.'
-            : error}
+          {error || 'You can upload a video here. For screen sharing, use desktop Chrome or Edge on localhost or HTTPS.'}
+        </p>
+      )}
+      {finished && (
+        <p className={'notice' + (capturedVideo ? ' video-done' : '')} role="status">
+          {!capturedVideo
+            ? 'No stable appraisals found. Try a full portrait recording with the name, CP and all three bars visible. Let the bars settle before swiping.'
+            : processing
+              ? 'Video finished. Reading the remaining appraisals…'
+              : 'Video scan complete. Check Scan history for results and any readings that need review.'}
         </p>
       )}
       <video ref={video} muted playsInline hidden />
-      {adjusting && stream && video.current && (
+      {adjusting && active && video.current && (
         <CropEditor
           source={video.current}
           current={crop}
@@ -430,39 +540,49 @@ export function LiveScan({
       <div className="live-grid" hidden={adjusting}>
         <section className="card viewfinder">
           <div className="view-top">
-            <span className={'signal ' + (stream && !disabled ? 'connected' : '')}>
+            <span className={'signal ' + (active && !disabled ? 'connected' : '')}>
               <i />
-              {stream ? (disabled ? 'Paused' : 'Live') : 'Screen preview'}
+              {active ? (disabled ? 'Paused' : recording ? 'Scanning video' : 'Live') : 'Screen preview'}
             </span>
-            {stream && (
+            {active && (
               <button onClick={() => setAdjusting(true)} disabled={state === 'muted'}>
                 <CropIcon size={15} /> Adjust crop
               </button>
             )}
           </div>
-          {stream ? (
+          {active ? (
             <canvas ref={preview} className="video-preview" aria-label="Cropped phone display" />
           ) : (
             <Standby />
           )}
-          <div className={'view-hint ' + (stream && !disabled ? state : '')} role="status">
-            {stream && !disabled && state === 'checking' ? (
+          <div className={'view-hint ' + (active && !disabled ? state : '')} role="status">
+            {active && !disabled && state === 'checking' ? (
               <LoaderCircle size={17} className="spinner" />
-            ) : stream && (state === 'ready' || state === 'captured') && !disabled ? (
+            ) : active && (state === 'ready' || state === 'captured') && !disabled ? (
               <Check size={17} />
-            ) : stream && state === 'full' && !disabled ? (
+            ) : active && state === 'full' && !disabled ? (
               <CircleAlert size={17} />
             ) : (
               <Smartphone size={17} />
             )}
-            {stream
-              ? disabled
-                ? 'Scanning paused. Mirror still shared.'
-                : hints[state]
-              : 'Waiting for a mirrored phone'}
+            {scanHint()}
           </div>
+          {recording && (
+            <div className="recording-progress">
+              <span title={recording.name}>{recording.name}</span>
+              <time>
+                {videoTime(playback.elapsed)}
+                {playback.duration && ' / ' + videoTime(playback.duration)}
+              </time>
+              <progress
+                aria-label="Video scan progress"
+                max={playback.duration}
+                value={playback.duration ? playback.elapsed : undefined}
+              />
+            </div>
+          )}
         </section>
-        {current || stream || processing > 0 ? (
+        {current || active || processing > 0 ? (
           <section className="card session">
             <div className="tallies">
               <div className={processing > 0 ? 'busy' : ''}>
@@ -487,7 +607,9 @@ export function LiveScan({
                 <p>
                   {processing
                     ? 'Results will appear here as they finish.'
-                    : 'Swipe as each set of IV bars settles. Scans save in the background.'}
+                    : recording
+                      ? 'Looking for a clear view of the name, CP and all three IV bars.'
+                      : 'Swipe as each set of IV bars settles. Scans save in the background.'}
                 </p>
               </div>
             )}
@@ -495,10 +617,10 @@ export function LiveScan({
               <ShieldCheck size={20} />
               <p>
                 {processing
-                  ? 'Captured scans will finish even if you stop sharing. Keep RankDex open until processing reaches zero.'
-                  : stream
+                  ? 'Captured scans will finish even if you stop. Keep RankDex open until processing reaches zero.'
+                  : active
                     ? 'Auto-save is on. Matches with the same form, CP and IVs are skipped.'
-                    : 'Share your mirror again to continue. Your saved Pokémon are in Collection.'}
+                    : 'Your saved Pokémon are in Collection. Upload another video or share your screen to continue.'}
               </p>
             </div>
           </section>
@@ -517,8 +639,8 @@ export function LiveScan({
           </div>
           <p>
             History lasts until reload.{' '}
-            {stream
-              ? 'Opening a saved Pokémon stops sharing.'
+            {active
+              ? 'Opening a saved Pokémon stops the scan.'
               : 'Select a Pokémon for all ranks and evolutions.'}
           </p>
           {onlyReview && !waiting.length && <p className="nothing">All scans reviewed.</p>}

@@ -7,18 +7,19 @@ import {
   Check,
   CircleHelp,
   CloudUpload,
+  Download,
   Layers,
   LayoutGrid,
   List,
   ListChecks,
   LoaderCircle,
   LockKeyhole,
+  Medal,
   PencilLine,
   Radio,
   ScanLine,
   Search,
   Settings2,
-  Star,
   Trash2,
   Upload,
   X,
@@ -34,12 +35,14 @@ import {
   type MaxLevel,
   type Result,
 } from './rank'
-import { LiveScan } from './LiveScan'
+import { LiveScan, VideoUpload } from './LiveScan'
+import { isRecording } from './recording'
 import type { ScanRecord } from './live'
 import { CaptureQueue } from './liveQueue'
 import { countSpeciesCopies, defaultSortDirection, sortCollection, type CollectionSort, type SortDirection } from './collectionSort'
-import { collectionHighlight, markCollectionLeaders } from './collectionBest'
+import { collectionHighlight, highIVSource, markCollectionLeaders } from './collectionBest'
 import { createCollectionSearch } from './collectionSearch'
+import { CollectionReportDialog } from './CollectionReportDialog'
 import { bestByLeague, bestPvPokeByLeague, compareFamily } from './evolutions'
 import { EvolutionTable } from './EvolutionTable'
 import { Insight, LeagueCard, Profile, PvPokeRankLabel } from './Results'
@@ -49,7 +52,7 @@ import { analyzeFile, analyzePixels } from './ocr'
 import './style.css'
 import './live.css'
 
-type View = 'checker' | 'collection' | 'live'
+type View = 'checker' | 'collection' | 'live' | { recording: File }
 type CollectionLayout = 'list' | 'grid'
 type Modal =
   'settings' | 'help' | 'edit' | 'manual' | 'review' | 'failure' | { form: Entry; result: Result } | null
@@ -63,11 +66,11 @@ function load<T>(key: string, fallback: T): T {
   }
 }
 
-function CollectionBestStar({ metric }: { metric: string }) {
-  const label = `Highest ${metric} percentage in this evolution family`
+function CollectionBestMedal({ metric }: { metric: string }) {
+  const label = `Gold medal for the highest ${metric} percentage in this evolution family`
   return (
-    <span className="collection-best-star" role="img" aria-label={label} title={label}>
-      <Star size={13} aria-hidden="true" />
+    <span className="collection-best-medal" role="img" aria-label={label} title={label}>
+      <Medal size={16} aria-hidden="true" />
     </span>
   )
 }
@@ -93,7 +96,8 @@ function Collection({
   const [sort, setSort] = useState<CollectionSort>('recent')
   const [direction, setDirection] = useState<SortDirection>(() => defaultSortDirection('recent'))
   const [include, setInclude] = useState(true)
-  const [starredOnly, setStarredOnly] = useState(false)
+  const [medalistsOnly, setMedalistsOnly] = useState(false)
+  const [highIVOnly, setHighIVOnly] = useState(false)
   const [highlight, setHighlight] = useState(() => load<boolean>('rankdex.highlightHighIV', true))
   const [layout, setLayout] = useState<CollectionLayout>(() => {
     const saved = load<string>('rankdex.collectionView', 'list')
@@ -102,6 +106,7 @@ function Collection({
   const [selecting, setSelecting] = useState(false)
   const [selected, setSelected] = useState<Set<string>>(() => new Set())
   const [confirmClear, setConfirmClear] = useState(false)
+  const [reportOpen, setReportOpen] = useState(false)
   function savePreference(key: string, value: CollectionLayout | boolean) {
     try {
       localStorage.setItem(key, JSON.stringify(value))
@@ -129,17 +134,23 @@ function Collection({
         families.map((row) => {
           const ranks = bestByLeague(row.family, include)
           const pvpokeRanks = bestPvPokeByLeague(row.family, include)
-          return { ...row, ranks, pvpokeRanks }
+          return { ...row, ranks, pvpokeRanks, highIV: highIVSource({ entry: row.entry, ranks }) }
         }),
       ),
     [families, include],
   )
   const matchesSearch = useMemo(() => createCollectionSearch(query, include), [query, include])
-  const matching = ranked.filter(
-    ({ entry, leaders }) => matchesSearch(entry.id) && (!starredOnly || Object.values(leaders).some(Boolean)),
-  )
   const copyCounts = useMemo(() => countSpeciesCopies(items, include), [items, include])
-  const visible = sortCollection(matching, sort, direction, copyCounts, include)
+  const sorted = useMemo(
+    () => sortCollection(ranked, sort, direction, copyCounts, include),
+    [ranked, sort, direction, copyCounts, include],
+  )
+  const visible = sorted.filter(
+    ({ entry, leaders, highIV }) =>
+      matchesSearch(entry.id) &&
+      (!medalistsOnly || Object.values(leaders).some(Boolean)) &&
+      (!highIVOnly || highIV !== undefined),
+  )
   const copyLabel = (id: string) => {
     const count = copyCounts.get(id)!
     return `${count} ${include ? 'family ' : ''}${count === 1 ? 'copy' : 'copies'}`
@@ -166,6 +177,12 @@ function Collection({
   const allVisibleSelected =
     visibleKeys.length > 0 && visibleKeys.every((key) => activeSelected.has(key))
   const filtered = visible.length < items.length
+  const reportButton = (
+    <button type="button" className="collection-tool" onClick={() => setReportOpen(true)}>
+      <Download size={15} />
+      Stats &amp; export
+    </button>
+  )
   const toggleSelect = (key: string) =>
     setSelected((prev) => {
       const next = new Set([...prev].filter((k) => validKeys.has(k)))
@@ -282,6 +299,7 @@ function Collection({
               <span className="selected-count">{activeSelected.size} selected</span>
             </div>
             <div className="collection-actions">
+              {reportButton}
               <button
                 type="button"
                 className="collection-tool danger"
@@ -304,8 +322,12 @@ function Collection({
                 Include evolutions
               </label>
               <label className="toggle">
-                <input type="checkbox" checked={starredOnly} onChange={(e) => setStarredOnly(e.target.checked)} />
-                Starred only
+                <input type="checkbox" checked={medalistsOnly} onChange={(e) => setMedalistsOnly(e.target.checked)} />
+                Medalists only
+              </label>
+              <label className="toggle">
+                <input type="checkbox" checked={highIVOnly} onChange={(e) => setHighIVOnly(e.target.checked)} />
+                Only IV &gt;95%
               </label>
               <label className="toggle">
                 <input
@@ -320,6 +342,7 @@ function Collection({
               </label>
             </div>
             <div className="collection-actions">
+              {reportButton}
               <button
                 type="button"
                 className="collection-tool"
@@ -350,13 +373,13 @@ function Collection({
         </p>
       )}
       <p className="collection-best-note">
-        <Star size={14} aria-hidden="true" /> One winner per evolution family in each category.
+        <Medal size={16} aria-hidden="true" /> One medal per evolution family in each category.
       </p>
       {visible.length > 0 && layout === 'list' && (
         <div className="collection-list">
           {visible.map((row) => {
             const { entry, key, pokemon, ranks, pvpokeRanks, family, leaders } = row
-            const label = collectionHighlight(row, highlight)
+            const label = collectionHighlight(row.highIV, highlight)
             const checked = activeSelected.has(key)
             return (
               <div
@@ -385,7 +408,7 @@ function Collection({
                       {entry.ivs.join(' / ')} ·{' '}
                       <span className="collection-percent">
                         {ivPercent(entry.ivs)}
-                        {leaders.iv && <CollectionBestStar metric="Overall IV" />}
+                        {leaders.iv && <CollectionBestMedal metric="Overall IV" />}
                       </span>
                     </span>
                     {family.rows.length > 1 && (
@@ -401,7 +424,7 @@ function Collection({
                       <b className="collection-percent" title={r.overCap ? undefined : 'IV rank #' + format(r.rank)}>
                         {r.overCap ? 'Over cap' : formatPercentile(r.percentile)}
                         {leaders[r.cap === 1500 ? 'great' : 'ultra'] && (
-                          <CollectionBestStar metric={r.cap === 1500 ? 'Great League' : 'Ultra League'} />
+                          <CollectionBestMedal metric={r.cap === 1500 ? 'Great League' : 'Ultra League'} />
                         )}
                       </b>
                       {include && !r.overCap && <span>{best.name}</span>}
@@ -427,7 +450,7 @@ function Collection({
         <div className="collection-grid">
           {visible.map((row) => {
             const { entry, key, pokemon, ranks, pvpokeRanks, family, leaders } = row
-            const label = collectionHighlight(row, highlight)
+            const label = collectionHighlight(row.highIV, highlight)
             const checked = activeSelected.has(key)
             return (
               <div className={'grid-card' + (label ? ' high-rank' : '') + (checked ? ' selected' : '')} key={key}>
@@ -452,7 +475,7 @@ function Collection({
                       {entry.cp ? 'CP ' + format(entry.cp) + ' · ' : ''}
                       <span className="collection-percent">
                         {ivPercent(entry.ivs)}
-                        {leaders.iv && <CollectionBestStar metric="Overall IV" />}
+                        {leaders.iv && <CollectionBestMedal metric="Overall IV" />}
                       </span>
                     </span>
                     <span>{entry.ivs.join(' / ')}</span>
@@ -475,7 +498,7 @@ function Collection({
                           <b className="collection-percent" title={r.overCap ? undefined : 'IV rank #' + format(r.rank)}>
                             {r.overCap ? 'Over cap' : formatPercentile(r.percentile)}
                             {leaders[league] && (
-                              <CollectionBestStar metric={r.cap === 1500 ? 'Great League' : 'Ultra League'} />
+                              <CollectionBestMedal metric={r.cap === 1500 ? 'Great League' : 'Ultra League'} />
                             )}
                           </b>
                           {include && !r.overCap && <span className="best-form">{best.name}</span>}
@@ -500,7 +523,18 @@ function Collection({
         </div>
       )}
       {!visible.length && (
-        <p className="nothing">{starredOnly ? 'No Pokémon match these filters.' : 'No Pokémon match this search.'}</p>
+        <p className="nothing">
+          {medalistsOnly || highIVOnly ? 'No Pokémon match these filters.' : 'No Pokémon match this search.'}
+        </p>
+      )}
+      {reportOpen && (
+        <CollectionReportDialog
+          all={sorted}
+          shown={visible}
+          selected={sorted.filter(({ key }) => activeSelected.has(key))}
+          include={include}
+          close={() => setReportOpen(false)}
+        />
       )}
       {confirmClear && (
         <Dialog title="Clear collection?" close={() => setConfirmClear(false)}>
@@ -526,6 +560,8 @@ function Collection({
 
 function App() {
   const [page, setPage] = useState<View>('checker')
+  const recording = typeof page === 'object' ? page.recording : undefined
+  const scanningMedia = page === 'live' || !!recording
   const [records, setRecords] = useState<ScanRecord[]>([])
   const [lastScan, setLastScan] = useState<ScanRecord>()
   const [processing, setProcessing] = useState(0)
@@ -632,8 +668,15 @@ function App() {
     if (saveScan({ id: entry.id, ivs: entry.ivs, cp: entry.cp }) === 'saved')
       notify({ message: byId.get(entry.id)!.name + ' saved to collection' })
   }
+  function scanVideo(file: File) {
+    close()
+    notify(undefined)
+    setPage({ recording: file })
+    window.scrollTo({ top: 0 })
+  }
   async function processFile(file?: File) {
     if (!file || scanning) return
+    if (isRecording(file)) return scanVideo(file)
     close()
     notify(undefined)
     setScanning(true)
@@ -660,10 +703,10 @@ function App() {
     }
   }, [toast])
   useEffect(() => {
-    if (page === 'live') return
+    if (scanningMedia) return
     const paste = (e: ClipboardEvent) => {
       const file = e.clipboardData?.files[0]
-      if (file && file.type.startsWith('image/')) {
+      if (file && (file.type.startsWith('image/') || isRecording(file))) {
         e.preventDefault()
         void processFile(file)
       }
@@ -690,7 +733,7 @@ function App() {
       window.removeEventListener('dragover', over)
       window.removeEventListener('dragleave', leave)
     }
-  }, [scanning, page])
+  }, [scanning, scanningMedia])
   const checking = page === 'checker'
   const details = (form: Entry, result: Result) => setDialog({ form, result })
 
@@ -708,15 +751,15 @@ function App() {
               IV Checker
             </button>
             <button
-              aria-current={page === 'live' ? 'page' : undefined}
+              aria-current={scanningMedia ? 'page' : undefined}
               onClick={() => {
                 notify(undefined)
-                setPage('live')
+                if (!scanningMedia) setPage('live')
               }}
             >
               <Radio />
               Live scan
-              {processing > 0 && page !== 'live' && (
+              {processing > 0 && !scanningMedia && (
                 <span className="count" aria-label={processing + ' processing'}>{processing}</span>
               )}
             </button>
@@ -745,8 +788,11 @@ function App() {
         </div>
       </header>
       <main className="container">
-        {page === 'live' ? (
+        {scanningMedia ? (
           <LiveScan
+            recording={recording}
+            uploadVideo={scanVideo}
+            closeVideo={() => setPage('live')}
             max={max}
             records={records}
             setRecords={setRecords}
@@ -770,11 +816,12 @@ function App() {
                     : collection.length + ' saved Pokémon · Level ' + max + ' cap'}
                 </p>
               </div>
-              <div className="actions">
+              <div className="actions entry-actions">
                 <button className="button secondary" onClick={() => setDialog('manual')}>
                   <PencilLine />
                   Manual entry
                 </button>
+                <VideoUpload select={scanVideo} />
                 <button className="button primary" onClick={() => upload.current?.click()}>
                   <Upload />
                   Upload screenshot
@@ -834,9 +881,7 @@ function App() {
         )}
         <footer>
           <LockKeyhole size={14} />{' '}
-          {page === 'live'
-            ? 'RankDex processes video locally without recording it.'
-            : 'Screenshots are processed locally on your device.'}
+          Screenshots and video are processed locally on your device.
         </footer>
       </main>
       {dialog && (
@@ -902,7 +947,7 @@ function App() {
             ) : (
               <>
                 <CloudUpload />
-                Drop your appraisal screenshot
+                Drop your appraisal screenshot or video
               </>
             )}
           </div>

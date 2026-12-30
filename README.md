@@ -6,6 +6,13 @@ A browser app for checking a Pokémon GO appraisal, comparing possible evolution
 
 Use Node.js 22.12+ with npm. From this folder, run `npm ci` on a fresh checkout, then `npm run dev`. Open the localhost address that Vite prints. To build the static site, run `npm run build`. Use `npm run preview` to serve that build locally. Deploy the contents of `dist/` at the site root if you want to host it.
 
+## Scan a video into your collection
+
+1. Start a portrait screen recording of Pokémon GO. Open **Appraise** and swipe through your Pokémon. Keep the name, CP and all three IV bars visible. Let the bars settle for a moment before each swipe.
+2. Choose **Upload video** on IV Checker, Collection or Live scan. You can also drop a recording on IV Checker or Collection. Use a file your browser can play, such as an H.264 MP4 or WebM. RankDex scans it locally with the audio muted. The recording is never sent to a server or saved in the collection.
+3. Keep **Live scan** open while the recording plays. Use **Pause**, **Resume** or **Adjust crop** if necessary. Playback pauses automatically when the tab is hidden or the recognition queue is full. **Stop scan** or leaving Live scan ends playback. Appraisals already captured will finish processing.
+4. Wait for the video to finish and **Processing** to reach zero. Verified Pokémon save automatically. Identical form, CP and IV combinations count as one entry. Open **Scan history → To review** to correct or dismiss uncertain readings before reloading. If the scan missed a Pokémon, you can upload the recording again or check a screenshot.
+
 ## Live scan and auto-save
 
 1. Open RankDex in desktop Chrome or Edge on localhost or HTTPS. Use the same browser profile and address each time to keep seeing your collection.
@@ -26,11 +33,22 @@ Two catches with identical form, CP and IVs count as one. A powered-up Pokémon 
 5. For a Pokémon that evolves, follow **Compare evolutions** to see all listed branches. Select a league percentile for detailed stats. For an example, try Mudkip with 0/15/15 and 720 CP. Marshtomp can still fit Great League, while Swampert would already be over 1,500 CP.
 6. Use **Save to collection** to keep the species, CP and IVs in this browser. In **Collection**, use the direction button next to the sort menu to switch between ascending and descending saved order, name, CP, overall IV percentage, species copies, Great/Ultra League percentile, or PvPoke rank. **Overall IV %** sorts by the sum of Attack, Defense, and HP IVs, highest first by default. Ties keep their saved order. Species copies defaults to most copies first and displays the full collection count even when searching. With **Include evolutions** on, it groups and counts all saved stages of each evolution family, including split branches. Separate regional evolution lines are counted independently. With the toggle off, only copies of the same form are grouped. CP sorting uses the saved CP, with unknown CP at the bottom in either direction. With **Include evolutions** enabled, searching by the name or Pokédex number of any stage finds all saved Pokémon in that evolution family. The toggle also lets you sort by each entry's best IV rank per league. The comparison prefers the starting Pokémon in a tie. Opening a saved entry shows all its stages.
 
+## Collection stats and export
+
+Open **Collection → Stats & export** to see the number of species (distinct Pokédex numbers), average overall IV, perfect IVs (15/15/15) and counts above 95% for overall IV and each league percentile. A Pokémon can count in several categories.
+
+The report defaults to filtered results when a filter hides entries. Use **Select** to pick individual Pokémon, including across searches. The scope menu lets you switch between the selection, filtered results and the entire collection. Downloads follow the current sort order and leave your saved collection unchanged.
+
+- **Download CSV** creates a UTF-8 spreadsheet file with one row per saved Pokémon. **Download JSON** includes the summary and the individual records, with IVs in Attack, Defense, HP order.
+- Both formats include the saved form, types, CP, estimated levels, IVs, family medals, Great and Ultra League IV ranks, percentiles, targets and PvPoke standings. Rankings follow **Include evolutions** and the level cap. IV and PvPoke ranks each identify their own best form. Eligible evolutions don't add extra records.
+- Missing CP and unavailable ranks are blank in CSV and null in JSON. No estimated levels means CP was missing or didn't match the IVs. Over-cap entries are flagged and excluded from that league's count. Medals still reflect the full collection.
+
 ## Reading the results
 
-- **Highlight IV >95%** turns a Collection row or grid card green when overall IV or either eligible league percentile exceeds 95%. It starts on and remembers your choice in this browser.
+- **Only IV >95%** shows Pokémon whose overall IV, eligible Great League percentile, or eligible Ultra League percentile exceeds 95%. It starts off and works alongside search and **Medalists only**.
+- **Highlight IV >95%** turns qualifying rows or cards green independently of the filter. It starts on and remembers your choice in this browser.
 - Collection list and grid views show PvPoke overall ranks for both leagues. With **Include evolutions** on, each league shows the highest-ranked eligible form. With it off, each league shows the saved form's rank if eligible. Choose either league's PvPoke sort to put the best ranks first. Entries without an eligible rank stay at the bottom in both directions.
-- A gold star in the Collection marks one winner per evolution family for each category (Overall IV, Great League, and Ultra League). All linked stages and branches compete together. The most recently saved Pokémon wins an exact tie. League stars go to the highest eligible percentile and use the best eligible evolution when **Include evolutions** is enabled. Stars compare the entire collection even when a search hides entries.
+- A gold medal in the Collection marks one winner per evolution family for each category (Overall IV, Great League, and Ultra League). All linked stages and branches compete together. The most recently saved Pokémon wins an exact tie. League medals go to the highest eligible percentile and use the best eligible evolution when **Include evolutions** is enabled. Medals reflect the entire collection even when a search hides entries.
 - **Overall IV** is the sum of Attack, Defense and HP IVs divided by 45, expressed as a percentage. For example, 13/15/15 gives 95.6%.
 - **IV rank** compares all 4,096 spreads for one form at their highest half-level at or below 1,500 or 2,500 CP. Stat product is effective Attack × effective Defense × integer HP. The best product is #1. Ties share competition rank. The displayed product percentage compares the selected spread with the best product. Percentile scales the rank from 0 at #4,096 to 100 at #1.
 - **Target CP** assumes power-ups to the calculated level. The CP directly under each evolution name is its estimated CP immediately after evolving, at the original level and with the original IVs. Multiple matching half-levels produce a range. Known over-limit evolutions are excluded from the collection’s best-rank comparison. Without a matching current CP, all evolutions are considered theoretical.
@@ -40,7 +58,7 @@ Two catches with identical form, CP and IVs count as one. A powered-up Pokémon 
 
 ## Verification and data updates
 
-- `npm test` covers ranking, image recognition, live scan stability, cropping, review decisions, repeat detection and evolution eligibility.
+- `npm test` covers ranking, image recognition, recording playback, live scan stability, cropping, review decisions, repeat detection and evolution eligibility.
 - `npm run scan -- "path/to/appraisal.png"` runs the scanner against a local image and prints both league results.
 - `npm run data` updates the cached species, multipliers, evolution paths, artwork mappings and overall ranking snapshot. This step needs internet access. Run tests and rebuild after refreshing. It is not necessary to refresh data at startup.
 

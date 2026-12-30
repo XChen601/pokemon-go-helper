@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { collectionHighlight, markCollectionLeaders } from '../src/collectionBest'
+import { collectionHighlight, highIVSource, markCollectionLeaders } from '../src/collectionBest'
 import { bestByLeague, compareFamily } from '../src/evolutions'
 import { formatPercentile, type Entry, type IVs } from '../src/rank'
 
@@ -16,17 +16,20 @@ function row(id: string, ivs: IVs, great: number, ultra: number, greatOverCap = 
 
 const flags = (iv: boolean, great: boolean, ultra: boolean) => ({ iv, great, ultra })
 
-test('overall IV and either eligible league can independently trigger a green highlight', () => {
-  assert.equal(collectionHighlight(row('swampert', [13, 15, 15], 60, 80), true), 'Overall IV >95%')
-  assert.equal(collectionHighlight(row('swampert', [13, 15, 15], 99, 99, true, true), true), 'Overall IV >95%')
-  assert.equal(collectionHighlight(row('swampert', [0, 15, 15], 95.01, 70), true), 'League IV >95%')
-  assert.equal(collectionHighlight(row('swampert', [0, 15, 15], 70, 99), true), 'League IV >95%')
-  assert.equal(collectionHighlight(row('swampert', [12, 15, 15], 95, 95), true), undefined)
-  assert.equal(collectionHighlight(row('swampert', [0, 15, 15], 99, 90, true), true), undefined)
+test('overall IV and either eligible league independently qualify for the >95% filter', () => {
+  assert.equal(highIVSource(row('swampert', [13, 15, 15], 60, 80)), 'overall')
+  assert.equal(highIVSource(row('swampert', [13, 15, 15], 99, 99, true, true)), 'overall')
+  assert.equal(highIVSource(row('swampert', [0, 15, 15], 95.01, 70)), 'league')
+  assert.equal(highIVSource(row('swampert', [0, 15, 15], 70, 99)), 'league')
+  assert.equal(highIVSource(row('swampert', [12, 15, 15], 95, 95)), undefined)
+  assert.equal(highIVSource(row('swampert', [0, 15, 15], 99, 90, true)), undefined)
 })
 
-test('turning highlights off hides both overall and league indicators', () => {
-  const high = row('mudkip', [15, 15, 15], 100, 100)
+test('qualifying entries can be highlighted independently of filtering', () => {
+  const high = highIVSource(row('mudkip', [15, 15, 15], 100, 100))
+  assert.equal(high, 'both')
+  assert.equal(collectionHighlight('overall', true), 'Overall IV >95%')
+  assert.equal(collectionHighlight('league', true), 'League IV >95%')
   assert.equal(collectionHighlight(high, true), 'Overall & league IV >95%')
   assert.equal(collectionHighlight(high, false), undefined)
 })
@@ -66,7 +69,7 @@ test('exact ties favor the newest save and scores are compared before rounding',
   ])
 })
 
-test('split evolutions compete without a saved ancestor, with stars only for eligible league entries', () => {
+test('split evolutions compete without a saved ancestor, with medals only for eligible league entries', () => {
   const rows = [
     row('umbreon', [15, 15, 15], 100, 100, true, true),
     row('espeon', [0, 0, 0], 0, 10, false, true),

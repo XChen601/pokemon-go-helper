@@ -10,13 +10,21 @@ const metrics = ['iv', 'great', 'ultra'] as const
 type Metric = (typeof metrics)[number]
 type Winner = { score: number; index: number }
 
-export function collectionHighlight({ entry, ranks }: RankedRow, enabled: boolean) {
-  if (!enabled) return
+type HighIVSource = 'overall' | 'league' | 'both' | undefined
+
+export function highIVSource({ entry, ranks }: RankedRow): HighIVSource {
   const overall = ivPercentValue(entry.ivs) > 95
   const league = ranks.some(({ result }) => !result.overCap && result.percentile > 95)
-  if (overall && league) return 'Overall & league IV >95%'
-  if (overall) return 'Overall IV >95%'
-  if (league) return 'League IV >95%'
+  if (overall && league) return 'both'
+  if (overall) return 'overall'
+  if (league) return 'league'
+}
+
+export function collectionHighlight(source: HighIVSource, enabled: boolean) {
+  if (!enabled) return
+  if (source === 'both') return 'Overall & league IV >95%'
+  if (source === 'overall') return 'Overall IV >95%'
+  if (source === 'league') return 'League IV >95%'
 }
 
 function scores({ entry, ranks }: RankedRow) {

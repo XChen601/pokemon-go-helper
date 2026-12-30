@@ -1,4 +1,4 @@
-import test from 'node:test'
+import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { measureBars, readBars, scan, textMasks } from '../src/scan'
 import { fullFrame, nearTicks } from '../src/live'
@@ -52,12 +52,19 @@ test('sharper CP edges score higher even when both masks have the same shape', (
 })
 
 test('live capture samples small frames and queues only confirmed full-size frames during rapid swipes', (t) => {
+  replayAppraisals(t, new EventTarget())
+})
+
+test('recording frames without a media stream use the same IV checks and flush the last appraisal', (t) => {
+  replayAppraisals(t, null)
+})
+
+function replayAppraisals(t: TestContext, track: EventTarget | null) {
   let callback!: VideoFrameRequestCallback
   let requested = 0, cancelled = 0
-  const track = new EventTarget()
   const video = {
     videoWidth: 1080, videoHeight: 2340, readyState: 4,
-    srcObject: { getVideoTracks: () => [track] },
+    srcObject: track ? { getVideoTracks: () => [track] } : null,
     requestVideoFrameCallback(fn: VideoFrameRequestCallback) {
       callback = fn
       return ++requested
@@ -120,9 +127,14 @@ test('live capture samples small frames and queues only confirmed full-size fram
   deliver(3)
   assert.equal(jobs.length, 1)
   assert.equal(states.at(-1), 'ready')
-  track.dispatchEvent(new Event('mute'))
+  if (track) track.dispatchEvent(new Event('mute'))
+  else stop()
   assert.deepEqual(jobs.map((job) => job.ivs), [[11, 15, 11], [13, 11, 15]])
   assert.deepEqual(widths.slice(8), [450, 450, 450, 900, 450, 450, 450, 450, 450, 450, 900])
+  if (!track) {
+    assert.equal(cancelled, requested)
+    return
+  }
   assert.equal(states.at(-1), 'muted')
   ivs = [0, 15, 14]
   deliver(3)
@@ -132,7 +144,7 @@ test('live capture samples small frames and queues only confirmed full-size fram
   assert.equal(jobs.length, 3)
   assert.deepEqual(jobs[2].ivs, [0, 15, 14])
   assert.equal(cancelled, requested)
-})
+}
 
 test('review preview is built from the queued image even after the live canvas changes', (t) => {
   const captured = { width: 900, height: 1950 } as ImageData
