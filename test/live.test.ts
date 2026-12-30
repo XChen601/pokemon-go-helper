@@ -7,6 +7,8 @@ import {
   isPortrait,
   reviewReason,
   CaptureGate,
+  nearTicks,
+  RecordingPanels,
   ScanSession,
   type FrameSignature,
   upsertRecord,
@@ -21,6 +23,61 @@ const marowak: Reading = { ...marowakEntry, review: false }
 
 const mask = (points: number) => ({ width: 40, height: 2, data: new Uint8ClampedArray(80).fill(255, points) })
 const frame: FrameSignature = { ivs: marowak.ivs, name: mask(25), cp: mask(20) }
+
+test('divider gaps allow a short reading only just below 5 and 10', () => {
+  // The same 14/5/6 screen measured 4.81 at 450px and 4.775 at 900px.
+  for (const defense of [4.81, 4.775]) {
+    assert.ok(nearTicks({ ivs: [14, 5, 6], fills: [13.99, defense, 5.93] }))
+  }
+  assert.ok(nearTicks({ ivs: [10, 4, 11], fills: [9.75, 3.94, 10.96] }))
+  for (const fill of [4.68, 5.25, 6.75, 9.68, 10.25]) {
+    assert.ok(!nearTicks({ ivs: [Math.round(fill), 15, 0], fills: [fill, 15, 0] }))
+  }
+})
+
+test('a recording tracks sliding labels while independently checking that the IV bars settle', () => {
+  const panels = new RecordingPanels()
+  const jobs: number[] = []
+  const gate = new CaptureGate<number>((t) => !!jobs.push(t))
+  function sample(t: number, offset: number | undefined, defense: number, width: number) {
+    const next = panels.observe({
+      offset, name: mask(width), cp: mask(width + 5), contrast: 140,
+      ivs: [14, Math.round(defense), 6], fills: [13.94, defense, 5.96],
+    }, t)
+    if (next) gate.observe(next, t, () => t)
+  }
+  sample(0, 0.08, 7, 10)
+  sample(33, 0.026, 6, 15)
+  sample(66, 0.02, 6, 20)
+  sample(99, 0.013, 4.81, 25)
+  sample(132, 0.007, 4.81, 30)
+  sample(165, 0.001, 4.81, 35)
+  sample(198, -0.09, 4.81, 40)
+  sample(231, undefined, 4.81, 45)
+  // Another Pokémon has identical IVs but a different name and CP.
+  sample(264, 0.021, 4.81, 50)
+  sample(297, 0.01, 4.81, 55)
+  sample(330, 0, 4.81, 60)
+  gate.finish()
+  assert.deepEqual(jobs, [165, 330])
+})
+
+test('centered recordings distinguish a cut to new digits even without a visible swipe', () => {
+  const panels = new RecordingPanels()
+  const jobs: number[] = []
+  const gate = new CaptureGate<number>((n) => !!jobs.push(n))
+  let t = 0
+  for (const cp of [mask(11), mask(38)]) {
+    for (let i = 0; i < 8; i++) {
+      const next = panels.observe({ ...frame, cp, offset: 0, fills: [13, 15, 15] }, t)!
+      gate.observe(next, t, () => t)
+      t += 33
+    }
+  }
+  gate.finish()
+  assert.deepEqual(jobs, [33, 297])
+  assert.equal(panels.observe(frame, t + 300), frame)
+})
 
 test('three stable samples buffer once even with small text noise and a long hold', () => {
   let count = 0

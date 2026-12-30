@@ -84,6 +84,45 @@ export type FrameSignature = {
   contrast?: number
 }
 
+// During a swipe the card continues to slide for several frames after
+// the IVs settle. Use one label for that visit to the center of the screen.
+// The actual image (including its text) is still chosen at OCR resolution.
+export class RecordingPanels {
+  private label?: FrameSignature
+  private centered?: FrameSignature
+  private lastCentered = -Infinity
+
+  observe(frame: FrameSignature & { offset?: number }, time: number): FrameSignature | undefined {
+    const { offset, name, cp } = frame
+    if (offset === undefined || Math.abs(offset) > 0.03) {
+      this.label = undefined
+      // Ignore the partial labels between two cards. Fall back to normal
+      // text matching on layouts without a full green HP line.
+      if (offset !== undefined || time - this.lastCentered < 250) return
+      return frame
+    }
+    // An edit or a dropped swipe can put a different card in the center
+    // with no intervening frames. Keep checking the shapes of both labels.
+    const stationary = Math.abs(offset) <= 0.004
+    const reference = this.centered
+    if (
+      !this.label || time - this.lastCentered > 250 || !this.label.cp || !cp ||
+      (stationary && reference && (!similarInk(reference.name, name) || !similarInk(reference.cp, cp)))
+    ) {
+      this.label = frame
+      this.centered = undefined
+    }
+    if (stationary) this.centered = frame
+    this.lastCentered = time
+    return {
+      ...frame,
+      name: this.label?.name ?? name,
+      cp: this.label?.cp,
+      contrast: (frame.contrast ?? 0) - Math.abs(offset) * 1000,
+    }
+  }
+}
+
 // Align small translations of the whole label without allowing individual
 // digits to move independently. Ignore the white margins.
 function inkCenter({ width, data }: Mask) {
@@ -97,7 +136,7 @@ function inkCenter({ width, data }: Mask) {
   return n ? { x: x / n, y: y / n } : { x: 0, y: 0 }
 }
 
-function alignedInk(a: Mask, b: Mask, dx: number, dy: number, digits: boolean) {
+function alignedInk(a: Mask, b: Mask, dx: number, dy: number, digits: boolean, tolerance = 0.08) {
   const end = Math.max(a.width, b.width - dx)
   const bottom = Math.max(a.height, b.height - dy)
   const stripe = Math.max(1, Math.round(a.height * 0.4))
@@ -116,7 +155,23 @@ function alignedInk(a: Mask, b: Mask, dx: number, dy: number, digits: boolean) {
       localChanged = changed
     }
   }
-  return changed <= ink * 0.08
+  return changed <= ink * tolerance
+}
+
+// Only compare stationary labels this way. The right edge of each crop
+// is fixed, but a change in the leftmost white pixel can resize a CP mask.
+// One pixel of resampling jitter can move an entire thin stroke.
+function similarInk(a?: Mask, b?: Mask) {
+  if (a === b) return true
+  if (!a || !b || a.height !== b.height) return false
+  if (equalMasks(a, b)) return true
+  const shift = b.width - a.width
+  for (const dy of [0, -1, 1]) {
+    for (const dx of [shift, shift - 1, shift + 1]) {
+      if (alignedInk(a, b, dx, dy, false, 0.35)) return true
+    }
+  }
+  return false
 }
 
 function sameInk(a?: Mask, b?: Mask, digits = false) {
@@ -145,8 +200,13 @@ function sameIVs(a: FrameSignature, b: FrameSignature) {
 }
 
 export function nearTicks({ ivs, fills }: FrameSignature) {
-  // Allow about two pixels on a 156-pixel track, including divider gaps.
-  return !fills || fills.every((value, i) => Math.abs(value - ivs[i]) <= 0.22)
+  // White dividers can hide the last few colored pixels at 5 and 10.
+  // Allow a slightly shorter fill there, never an overshoot.
+  return !fills || fills.every((value, i) => {
+    const tick = ivs[i]
+    const divider = (tick === 5 || tick === 10) && value < tick
+    return Math.abs(value - tick) <= (divider ? 0.27 : 0.22)
+  })
 }
 
 function stableFills(a: FrameSignature, b: FrameSignature, tolerance: number) {

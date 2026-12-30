@@ -1,4 +1,4 @@
-import { fullFrame, isPortrait, CaptureGate, nearTicks, type Crop, type ScanSession } from './live'
+import { fullFrame, isPortrait, CaptureGate, RecordingPanels, nearTicks, type Crop, type ScanSession } from './live'
 import { measureBars, scanWidth, textMasks } from './scan'
 import { phoneSnapshot, warmOCR } from './ocr'
 import type { IVs } from './rank'
@@ -111,6 +111,7 @@ export function watchAppraisals({ video, preview, crop, session, state, full, en
   let idle: ReturnType<typeof setTimeout> | undefined
   const stream = video.srcObject as MediaStream | null
   const track = stream?.getVideoTracks()[0]
+  const panels = stream ? undefined : new RecordingPanels()
   let resolution = '',
     area = fullFrame,
     sampleAgainAt = 0
@@ -137,7 +138,9 @@ export function watchAppraisals({ video, preview, crop, session, state, full, en
       const shape = w + 'x' + h
       if (resolution !== shape) finish()
       if (resolution !== shape || now >= sampleAgainAt) {
-        area = crop ?? phoneSnapshot(video, probe)
+        // A gray game background can look like a window border. Native
+        // portrait recordings already contain the whole phone display.
+        area = crop ?? (panels && isPortrait(fullFrame, w / h) ? fullFrame : phoneSnapshot(video, probe))
         sampleAgainAt = now + 100
         resolution = shape
       }
@@ -167,7 +170,12 @@ export function watchAppraisals({ video, preview, crop, session, state, full, en
         state('waiting')
         return
       }
-      const signature = { ...bars, ...textMasks(frame) }
+      const measured = { ...bars, ...textMasks(frame) }
+      const signature = panels ? panels.observe(measured, now) : measured
+      if (!signature) {
+        state('waiting')
+        return
+      }
       if (signature.cp) sampleAgainAt = now + 400
       const status = gate.observe(signature, now, () => {
         // Read the same video frame at OCR resolution only after it settles.

@@ -51,6 +51,41 @@ test('sharper CP edges score higher even when both masks have the same shape', (
   assert.ok(clear.contrast > faint.contrast)
 })
 
+test('the HP line tracks a sliding card only when the whole line is visible', () => {
+  function offset(shift: number, length: number) {
+    const img = appraisal([14, 5, 6])
+    for (let y = 491; y < 550; y++) {
+      if (y >= 520 && y < 542) continue
+      const bar = y >= 542
+      const start = (bar ? 150 : 230) + shift
+      for (let x = start; x < start + (bar ? length : 140); x++) {
+        img.data.set(bar ? [95, 218, 168] : [60, 85, 88], 4 * (y * img.width + x))
+      }
+    }
+    return textMasks(img).offset
+  }
+  assert.equal(offset(0, 300), 0)
+  assert.ok(Math.abs(offset(12, 300)! - 0.02) < 0.001)
+  assert.ok(Math.abs(offset(-36, 300)! + 0.06) < 0.001)
+  assert.equal(offset(0, 250), undefined)
+})
+
+test('the CP crop keeps the crossbar of a leading 4 without including the smaller prefix', () => {
+  const img = appraisal([9, 12, 15])
+  img.data.fill(0, 0, 600 * 150 * 4)
+  function stroke(x: number, y: number, width: number, height: number) {
+    for (let j = y; j < y + height; j++) {
+      img.data.fill(255, (600 * j + x) * 4, (600 * j + x + width) * 4)
+    }
+  }
+  stroke(240, 80, 14, 18)
+  stroke(278, 62, 5, 36)
+  stroke(258, 86, 31, 4)
+  const cp = textMasks(img).cp!
+  const ink = cp.data.filter((pixel) => pixel === 0).length
+  assert.equal(ink, 5 * 36 + (31 - 5) * 4)
+})
+
 test('live capture samples small frames and queues only confirmed full-size frames during rapid swipes', (t) => {
   replayAppraisals(t, new EventTarget())
 })
@@ -98,7 +133,7 @@ function replayAppraisals(t: TestContext, track: EventTarget | null) {
   const jobs: Capture[] = []
   const states: ScanState[] = []
   const stop = watchAppraisals({
-    video, preview: canvas(), crop: fullFrame,
+    video, preview: canvas(), crop: track ? fullFrame : null,
     state: (s) => states.push(s),
     enqueue: (job) => !!jobs.push(job),
     error: (message) => assert.fail(message),
