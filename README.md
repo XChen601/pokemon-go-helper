@@ -39,9 +39,9 @@ Open **Collection → Stats & export** to see the number of species (distinct Po
 
 The report defaults to filtered results when a filter hides entries. Use **Select** to pick individual Pokémon, including across searches. The scope menu lets you switch between the selection, filtered results and the entire collection. Downloads follow the current sort order and leave your saved collection unchanged.
 
-- **Download CSV** creates a UTF-8 spreadsheet file with one row per saved Pokémon. **Download JSON** includes the summary and the individual records, with IVs in Attack, Defense, HP order.
-- Both formats include the saved form, types, CP, estimated levels, IVs, family medals, Great and Ultra League IV ranks, percentiles, targets and PvPoke standings. Rankings follow **Include evolutions** and the level cap. IV and PvPoke ranks each identify their own best form. Eligible evolutions don't add extra records.
-- Missing CP and unavailable ranks are blank in CSV and null in JSON. No estimated levels means CP was missing or didn't match the IVs. Over-cap entries are flagged and excluded from that league's count. Medals still reflect the full collection.
+- **Download CSV** and **Download JSON** include one record per saved Pokémon. Each record contains only the name, form, type(s), CP, Attack IV, Defense IV, HP IV, overall IV %, and the best PvPoke evolution and rank for each of Great League and Ultra League. The summary stays in the dialog.
+- The name and form are separate. For example, Alolan Marowak exports as `Marowak` and `Alolan`. Standard forms use `Normal`. CSV joins dual types with ` / `. JSON keeps types and IVs in arrays, with IVs in Attack, Defense, HP order.
+- With **Include evolutions** on, each league shows the highest-ranked eligible Pokémon among the saved form and its evolutions. Turn it off to use only the saved form. Missing CP and unavailable PvPoke results are blank in CSV and null in JSON.
 
 ## Reading the results
 

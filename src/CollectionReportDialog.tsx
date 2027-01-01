@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Download } from 'lucide-react'
 import { Dialog } from './Dialogs'
-import { collectionCsv, collectionReport, type ReportRow } from './collectionReport'
+import { collectionCsv, collectionReport, summarizeCollection, type ReportRow } from './collectionReport'
 import { format } from './rank'
 
 type Scope = 'all' | 'shown' | 'selected'
@@ -13,7 +13,8 @@ type Props = {
   close: () => void
 }
 
-function download(report: ReturnType<typeof collectionReport>, extension: 'csv' | 'json') {
+function download(rows: ReportRow[], extension: 'csv' | 'json') {
+  const report = collectionReport(rows)
   const file = extension === 'csv'
     ? new Blob([collectionCsv(report)], { type: 'text/csv;charset=utf-8' })
     : new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' })
@@ -30,8 +31,7 @@ export function CollectionReportDialog({ all, shown, selected, include, close }:
   const filtered = shown.length < all.length
   const [scope, setScope] = useState<Scope>(selected.length ? 'selected' : filtered ? 'shown' : 'all')
   const rows = { all, shown, selected }[scope]
-  const report = collectionReport(rows, include)
-  const stats = report.summary
+  const stats = summarizeCollection(rows)
   const metrics = [
     { label: 'Overall IV', count: stats.overallAbove95, color: 'var(--red)' },
     { label: 'Great League', count: stats.greatAbove95, color: '#3976db' },
@@ -70,16 +70,19 @@ export function CollectionReportDialog({ all, shown, selected, include, close }:
             ))}
             <p>
               League percentiles {include ? 'include eligible evolutions' : 'use saved forms only'} at a level cap
-              of {report.levelCap}.
+              of {rows[0].ranks[0].result.max}.
             </p>
             <div className="report-download">
               <h3>Export {format(stats.count)} Pokémon</h3>
-              <p>One record per saved Pokémon with types, CP, IVs, estimated levels, league ranks and medals.</p>
+              <p>
+                Each record includes name, form, type, CP, all three IVs and overall IV %.
+                Each league lists the {include ? 'highest-ranked eligible form' : 'saved form'} and its PvPoke rank.
+              </p>
               <div className="actions">
-                <button type="button" className="button primary" onClick={() => download(report, 'csv')}>
+                <button type="button" className="button primary" onClick={() => download(rows, 'csv')}>
                   <Download /> Download CSV
                 </button>
-                <button type="button" className="button secondary" onClick={() => download(report, 'json')}>
+                <button type="button" className="button secondary" onClick={() => download(rows, 'json')}>
                   <Download /> Download JSON
                 </button>
               </div>
